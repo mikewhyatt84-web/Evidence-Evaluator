@@ -118,7 +118,7 @@ function CriterionEditor({
   const handleSave = useCallback((data: Partial<Criterion>) => {
     setIsSaving(true);
     saveRef.current({
-      id: criterion.id,
+      criterionId: criterion.id,
       data
     });
   }, [criterion.id]);
@@ -320,7 +320,7 @@ export default function AssessmentEditor() {
 
   const handleDeleteCriterion = (critId: string) => {
     if (confirm("Remove this criterion? Data will be lost.")) {
-      deleteCriterion.mutate({ id: critId });
+      deleteCriterion.mutate({ criterionId: critId });
     }
   };
 

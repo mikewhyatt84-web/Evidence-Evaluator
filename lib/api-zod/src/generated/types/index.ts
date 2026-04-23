@@ -16,6 +16,7 @@ export * from "./assessmentStatsGradeDistributionItem";
 export * from "./assessmentStatus";
 export * from "./assessmentSummary";
 export * from "./createAssessmentBody";
+export * from "./createFrameworkBody";
 export * from "./criterion";
 export * from "./framework";
 export * from "./frameworkCriterion";

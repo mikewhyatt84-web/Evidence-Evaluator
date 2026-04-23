@@ -194,7 +194,7 @@ router.post("/assessments", async (req, res) => {
     return;
   }
   const body = parsed.data;
-  const fw = findFramework(body.frameworkId);
+  const fw = await findFramework(body.frameworkId);
   if (!fw) {
     res.status(400).json({ error: "Unknown framework" });
     return;

@@ -23,6 +23,7 @@ import type {
   AssessmentStats,
   AssessmentSummary,
   CreateAssessmentBody,
+  CreateFrameworkBody,
   Criterion,
   Framework,
   HealthStatus,
@@ -189,6 +190,176 @@ export function useListFrameworks<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Create a custom assessment framework
+ */
+export const getCreateFrameworkUrl = () => {
+  return `/api/frameworks`;
+};
+
+export const createFramework = async (
+  createFrameworkBody: CreateFrameworkBody,
+  options?: RequestInit,
+): Promise<Framework> => {
+  return customFetch<Framework>(getCreateFrameworkUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createFrameworkBody),
+  });
+};
+
+export const getCreateFrameworkMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createFramework>>,
+    TError,
+    { data: BodyType<CreateFrameworkBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createFramework>>,
+  TError,
+  { data: BodyType<CreateFrameworkBody> },
+  TContext
+> => {
+  const mutationKey = ["createFramework"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createFramework>>,
+    { data: BodyType<CreateFrameworkBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createFramework(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateFrameworkMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createFramework>>
+>;
+export type CreateFrameworkMutationBody = BodyType<CreateFrameworkBody>;
+export type CreateFrameworkMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a custom assessment framework
+ */
+export const useCreateFramework = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createFramework>>,
+    TError,
+    { data: BodyType<CreateFrameworkBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createFramework>>,
+  TError,
+  { data: BodyType<CreateFrameworkBody> },
+  TContext
+> => {
+  return useMutation(getCreateFrameworkMutationOptions(options));
+};
+
+/**
+ * @summary Delete a custom framework (built-in templates cannot be deleted)
+ */
+export const getDeleteFrameworkUrl = (id: string) => {
+  return `/api/frameworks/${id}`;
+};
+
+export const deleteFramework = async (
+  id: string,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteFrameworkUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteFrameworkMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteFramework>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteFramework>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteFramework"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteFramework>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteFramework(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteFrameworkMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteFramework>>
+>;
+
+export type DeleteFrameworkMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a custom framework (built-in templates cannot be deleted)
+ */
+export const useDeleteFramework = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteFramework>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteFramework>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteFrameworkMutationOptions(options));
+};
 
 /**
  * @summary Aggregate stats across all assessments

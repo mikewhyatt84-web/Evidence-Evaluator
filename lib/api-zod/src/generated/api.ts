@@ -21,6 +21,7 @@ export const ListFrameworksResponseItem = zod.object({
   id: zod.string(),
   name: zod.string(),
   description: zod.string(),
+  isCustom: zod.boolean(),
   criteria: zod.array(
     zod.object({
       name: zod.string(),
@@ -30,6 +31,31 @@ export const ListFrameworksResponseItem = zod.object({
   ),
 });
 export const ListFrameworksResponse = zod.array(ListFrameworksResponseItem);
+
+/**
+ * @summary Create a custom assessment framework
+ */
+
+export const CreateFrameworkBody = zod.object({
+  name: zod.string().min(1),
+  description: zod.string(),
+  criteria: zod
+    .array(
+      zod.object({
+        name: zod.string(),
+        descriptor: zod.string().describe("What strong evidence looks like"),
+        weight: zod.number(),
+      }),
+    )
+    .min(1),
+});
+
+/**
+ * @summary Delete a custom framework (built-in templates cannot be deleted)
+ */
+export const DeleteFrameworkParams = zod.object({
+  id: zod.coerce.string(),
+});
 
 /**
  * @summary Aggregate stats across all assessments

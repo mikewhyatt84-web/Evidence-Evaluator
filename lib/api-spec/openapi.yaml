@@ -42,6 +42,38 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Framework"
+    post:
+      operationId: createFramework
+      tags: [frameworks]
+      summary: Create a custom assessment framework
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFrameworkBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Framework"
+
+  /frameworks/{id}:
+    delete:
+      operationId: deleteFramework
+      tags: [frameworks]
+      summary: Delete a custom framework (built-in templates cannot be deleted)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
 
   /assessments/stats:
     get:
@@ -253,7 +285,7 @@ components:
 
     Framework:
       type: object
-      required: [id, name, description, criteria]
+      required: [id, name, description, criteria, isCustom]
       properties:
         id:
           type: string
@@ -261,6 +293,8 @@ components:
           type: string
         description:
           type: string
+        isCustom:
+          type: boolean
         criteria:
           type: array
           items:
@@ -277,6 +311,21 @@ components:
           description: What strong evidence looks like
         weight:
           type: number
+
+    CreateFrameworkBody:
+      type: object
+      required: [name, description, criteria]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        description:
+          type: string
+        criteria:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/FrameworkCriterion"
 
     Criterion:
       type: object

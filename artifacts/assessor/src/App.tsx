@@ -7,6 +7,7 @@ import Dashboard from "@/pages/dashboard";
 import CreateAssessment from "@/pages/create-assessment";
 import AssessmentEditor from "@/pages/assessment-editor";
 import AssessmentReport from "@/pages/assessment-report";
+import FrameworksPage from "@/pages/frameworks";
 
 const queryClient = new QueryClient();
 
@@ -14,6 +15,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
+      <Route path="/frameworks" component={FrameworksPage} />
       <Route path="/assessments/new" component={CreateAssessment} />
       <Route path="/assessments/:id/report" component={AssessmentReport} />
       <Route path="/assessments/:id" component={AssessmentEditor} />

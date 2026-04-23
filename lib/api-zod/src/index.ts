@@ -10,6 +10,7 @@ export type {
   AssessmentSummary,
   Criterion,
   Framework,
+  // CreateFrameworkBody intentionally excluded — exported as Zod schema from api.ts
   FrameworkCriterion,
   GradeLevel,
   HealthStatus,

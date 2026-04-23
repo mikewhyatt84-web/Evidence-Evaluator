@@ -41,6 +41,15 @@ export interface Framework {
   id: string;
   name: string;
   description: string;
+  isCustom: boolean;
+  criteria: FrameworkCriterion[];
+}
+
+export interface CreateFrameworkBody {
+  /** @minLength 1 */
+  name: string;
+  description: string;
+  /** @minItems 1 */
   criteria: FrameworkCriterion[];
 }
 

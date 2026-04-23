@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { format } from "date-fns";
 import {
@@ -114,7 +114,7 @@ export default function Dashboard() {
   };
 
   // Debounce search
-  useState(() => {
+  useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), 300);
     return () => clearTimeout(timer);
   }, [search]);
@@ -127,7 +127,12 @@ export default function Dashboard() {
             <ClipboardList className="w-6 h-6 text-primary" />
             <span className="font-serif font-bold text-xl text-primary tracking-tight">Assessor</span>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2">
+            <Link href="/frameworks">
+              <Button variant="ghost" className="font-medium">
+                Frameworks
+              </Button>
+            </Link>
             <Link href="/assessments/new">
               <Button className="gap-2 shadow-sm font-medium">
                 <Plus className="w-4 h-4" />
