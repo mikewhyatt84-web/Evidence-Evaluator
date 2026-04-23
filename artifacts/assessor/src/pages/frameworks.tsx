@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent } from "react";
 import { Link } from "wouter";
-import { ArrowLeft, Plus, Trash2, Sparkles, Lock } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Sparkles, Lock, Copy } from "lucide-react";
 import {
   useListFrameworks,
   useCreateFramework,
@@ -48,6 +48,17 @@ export default function FrameworksPage() {
     setName("");
     setDescription("");
     setCriteria([{ name: "", descriptor: "" }]);
+  };
+
+  const duplicateFrom = (fw: { name: string; description: string; criteria: Array<{ name: string; descriptor: string }> }) => {
+    setName(`${fw.name} (copy)`);
+    setDescription(fw.description);
+    setCriteria(
+      fw.criteria.length > 0
+        ? fw.criteria.map((c) => ({ name: c.name, descriptor: c.descriptor }))
+        : [{ name: "", descriptor: "" }],
+    );
+    setOpen(true);
   };
 
   const addCriterion = () =>
@@ -227,15 +238,24 @@ export default function FrameworksPage() {
                     </CardTitle>
                     <CardDescription>{fw.description}</CardDescription>
                   </div>
-                  {fw.isCustom && (
+                  <div className="flex items-center gap-1 shrink-0">
                     <Button
                       variant="ghost"
-                      size="icon"
-                      onClick={() => handleDelete(fw.id, fw.name)}
+                      size="sm"
+                      onClick={() => duplicateFrom(fw)}
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <Copy className="h-4 w-4 mr-1" /> Duplicate
                     </Button>
-                  )}
+                    {fw.isCustom && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleDelete(fw.id, fw.name)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </CardHeader>
               <CardContent>
