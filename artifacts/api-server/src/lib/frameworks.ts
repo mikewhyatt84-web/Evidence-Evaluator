@@ -14,7 +14,7 @@ export interface FrameworkTemplate {
 export const FRAMEWORKS: FrameworkTemplate[] = [
   {
     id: "coaching-competencies",
-    name: "Coaching Competencies (On-Field)",
+    name: "Concacaf B Diploma (On-Field)",
     description:
       "On-field observation of a coach across technical craft, people skills, and session management.",
     criteria: [
