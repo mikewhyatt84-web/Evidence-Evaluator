@@ -1,6 +1,6 @@
-import { useState, type ChangeEvent } from "react";
+import { useState, type ChangeEvent, type DragEvent } from "react";
 import { Link } from "wouter";
-import { ArrowLeft, Plus, Trash2, Sparkles, Lock, Copy } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Sparkles, Lock, Copy, GripVertical } from "lucide-react";
 import {
   useListFrameworks,
   useCreateFramework,
@@ -43,6 +43,38 @@ export default function FrameworksPage() {
   const [criteria, setCriteria] = useState<DraftCriterion[]>([
     { name: "", descriptor: "" },
   ]);
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+
+  const handleDragStart = (i: number) => (e: DragEvent<HTMLDivElement>) => {
+    setDragIndex(i);
+    e.dataTransfer.effectAllowed = "move";
+  };
+  const handleDragOver = (i: number) => (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    if (dragOverIndex !== i) setDragOverIndex(i);
+  };
+  const handleDrop = (i: number) => (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    if (dragIndex === null || dragIndex === i) {
+      setDragIndex(null);
+      setDragOverIndex(null);
+      return;
+    }
+    setCriteria((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(dragIndex, 1);
+      next.splice(i, 0, moved);
+      return next;
+    });
+    setDragIndex(null);
+    setDragOverIndex(null);
+  };
+  const handleDragEnd = () => {
+    setDragIndex(null);
+    setDragOverIndex(null);
+  };
 
   const reset = () => {
     setName("");
@@ -170,8 +202,23 @@ export default function FrameworksPage() {
                     </Button>
                   </div>
                   {criteria.map((c, i) => (
-                    <div key={i} className="border border-border rounded-md p-3 space-y-2 bg-muted/20">
+                    <div
+                      key={i}
+                      draggable
+                      onDragStart={handleDragStart(i)}
+                      onDragOver={handleDragOver(i)}
+                      onDrop={handleDrop(i)}
+                      onDragEnd={handleDragEnd}
+                      className={`border rounded-md p-3 space-y-2 bg-muted/20 transition-colors ${
+                        dragOverIndex === i && dragIndex !== i
+                          ? "border-primary border-dashed"
+                          : "border-border"
+                      } ${dragIndex === i ? "opacity-50" : ""}`}
+                    >
                       <div className="flex gap-2 items-start">
+                        <div className="flex items-center self-stretch text-muted-foreground cursor-grab active:cursor-grabbing pr-1">
+                          <GripVertical className="h-4 w-4" />
+                        </div>
                         <Input
                           placeholder={`Criterion ${i + 1} name`}
                           value={c.name}
