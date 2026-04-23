@@ -8,9 +8,379 @@
 import * as zod from "zod";
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
+});
+
+/**
+ * @summary List available assessment framework templates
+ */
+export const ListFrameworksResponseItem = zod.object({
+  id: zod.string(),
+  name: zod.string(),
+  description: zod.string(),
+  criteria: zod.array(
+    zod.object({
+      name: zod.string(),
+      descriptor: zod.string().describe("What strong evidence looks like"),
+      weight: zod.number(),
+    }),
+  ),
+});
+export const ListFrameworksResponse = zod.array(ListFrameworksResponseItem);
+
+/**
+ * @summary Aggregate stats across all assessments
+ */
+export const GetAssessmentStatsResponse = zod.object({
+  totalAssessments: zod.number(),
+  draftCount: zod.number(),
+  completeCount: zod.number(),
+  averageScore: zod
+    .number()
+    .describe(
+      "Average overall score (1-4 scale, computed from completed assessments)",
+    ),
+  gradeDistribution: zod.array(
+    zod.object({
+      grade: zod
+        .enum([
+          "outstanding",
+          "good",
+          "requires_improvement",
+          "inadequate",
+          "not_assessed",
+        ])
+        .describe("Standard grade levels for criteria and overall"),
+      count: zod.number(),
+    }),
+  ),
+  byFramework: zod.array(
+    zod.object({
+      frameworkName: zod.string(),
+      count: zod.number(),
+    }),
+  ),
+});
+
+/**
+ * @summary Recent assessment activity feed
+ */
+export const GetRecentActivityResponseItem = zod.object({
+  id: zod.string(),
+  assessmentId: zod.string(),
+  subjectName: zod.string(),
+  evaluatorName: zod.string(),
+  action: zod.enum(["created", "updated", "completed"]),
+  overallGrade: zod
+    .union([
+      zod
+        .enum([
+          "outstanding",
+          "good",
+          "requires_improvement",
+          "inadequate",
+          "not_assessed",
+        ])
+        .describe("Standard grade levels for criteria and overall"),
+      zod.null(),
+    ])
+    .optional(),
+  timestamp: zod.coerce.date(),
+});
+export const GetRecentActivityResponse = zod.array(
+  GetRecentActivityResponseItem,
+);
+
+/**
+ * @summary List assessments
+ */
+export const ListAssessmentsQueryParams = zod.object({
+  status: zod.enum(["draft", "complete"]).optional(),
+  search: zod.coerce.string().optional(),
+});
+
+export const ListAssessmentsResponseItem = zod.object({
+  id: zod.string(),
+  subjectName: zod.string(),
+  subjectRole: zod.string(),
+  evaluatorName: zod.string(),
+  frameworkName: zod.string(),
+  status: zod.enum(["draft", "complete"]),
+  date: zod.coerce.date(),
+  overallGrade: zod
+    .union([
+      zod
+        .enum([
+          "outstanding",
+          "good",
+          "requires_improvement",
+          "inadequate",
+          "not_assessed",
+        ])
+        .describe("Standard grade levels for criteria and overall"),
+      zod.null(),
+    ])
+    .optional(),
+  criteriaCount: zod.number(),
+  completedCount: zod
+    .number()
+    .describe("Number of criteria that have a grade assigned"),
+});
+export const ListAssessmentsResponse = zod.array(ListAssessmentsResponseItem);
+
+/**
+ * @summary Create a new assessment from a framework template
+ */
+
+export const CreateAssessmentBody = zod.object({
+  subjectName: zod.string().min(1),
+  subjectRole: zod.string(),
+  evaluatorName: zod.string().min(1),
+  frameworkId: zod.string(),
+  date: zod.coerce.date(),
+  context: zod.string(),
+});
+
+/**
+ * @summary Get a single assessment with all its criteria
+ */
+export const GetAssessmentParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const GetAssessmentResponse = zod.object({
+  id: zod.string(),
+  subjectName: zod.string(),
+  subjectRole: zod.string(),
+  evaluatorName: zod.string(),
+  frameworkId: zod.string(),
+  frameworkName: zod.string(),
+  status: zod.enum(["draft", "complete"]),
+  date: zod.coerce.date(),
+  context: zod.string().describe("Setting \/ lesson \/ project being observed"),
+  overallGrade: zod
+    .union([
+      zod
+        .enum([
+          "outstanding",
+          "good",
+          "requires_improvement",
+          "inadequate",
+          "not_assessed",
+        ])
+        .describe("Standard grade levels for criteria and overall"),
+      zod.null(),
+    ])
+    .optional(),
+  strengths: zod.string(),
+  areasForImprovement: zod.string(),
+  overallFeedback: zod.string(),
+  criteria: zod.array(
+    zod.object({
+      id: zod.string(),
+      assessmentId: zod.string(),
+      name: zod.string(),
+      descriptor: zod.string(),
+      evidence: zod
+        .string()
+        .describe("Observations and evidence captured by the evaluator"),
+      grade: zod
+        .union([
+          zod
+            .enum([
+              "outstanding",
+              "good",
+              "requires_improvement",
+              "inadequate",
+              "not_assessed",
+            ])
+            .describe("Standard grade levels for criteria and overall"),
+          zod.null(),
+        ])
+        .optional(),
+      feedback: zod.string(),
+      weight: zod.number(),
+      order: zod.number(),
+    }),
+  ),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Update an assessment's metadata or overall grade and feedback
+ */
+export const UpdateAssessmentParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const UpdateAssessmentBody = zod.object({
+  subjectName: zod.string().optional(),
+  subjectRole: zod.string().optional(),
+  evaluatorName: zod.string().optional(),
+  date: zod.coerce.date().optional(),
+  context: zod.string().optional(),
+  status: zod.enum(["draft", "complete"]).optional(),
+  overallGrade: zod
+    .union([
+      zod
+        .enum([
+          "outstanding",
+          "good",
+          "requires_improvement",
+          "inadequate",
+          "not_assessed",
+        ])
+        .describe("Standard grade levels for criteria and overall"),
+      zod.null(),
+    ])
+    .optional(),
+  strengths: zod.string().optional(),
+  areasForImprovement: zod.string().optional(),
+  overallFeedback: zod.string().optional(),
+});
+
+export const UpdateAssessmentResponse = zod.object({
+  id: zod.string(),
+  subjectName: zod.string(),
+  subjectRole: zod.string(),
+  evaluatorName: zod.string(),
+  frameworkId: zod.string(),
+  frameworkName: zod.string(),
+  status: zod.enum(["draft", "complete"]),
+  date: zod.coerce.date(),
+  context: zod.string().describe("Setting \/ lesson \/ project being observed"),
+  overallGrade: zod
+    .union([
+      zod
+        .enum([
+          "outstanding",
+          "good",
+          "requires_improvement",
+          "inadequate",
+          "not_assessed",
+        ])
+        .describe("Standard grade levels for criteria and overall"),
+      zod.null(),
+    ])
+    .optional(),
+  strengths: zod.string(),
+  areasForImprovement: zod.string(),
+  overallFeedback: zod.string(),
+  criteria: zod.array(
+    zod.object({
+      id: zod.string(),
+      assessmentId: zod.string(),
+      name: zod.string(),
+      descriptor: zod.string(),
+      evidence: zod
+        .string()
+        .describe("Observations and evidence captured by the evaluator"),
+      grade: zod
+        .union([
+          zod
+            .enum([
+              "outstanding",
+              "good",
+              "requires_improvement",
+              "inadequate",
+              "not_assessed",
+            ])
+            .describe("Standard grade levels for criteria and overall"),
+          zod.null(),
+        ])
+        .optional(),
+      feedback: zod.string(),
+      weight: zod.number(),
+      order: zod.number(),
+    }),
+  ),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Delete an assessment
+ */
+export const DeleteAssessmentParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+/**
+ * @summary Add a custom criterion to an assessment
+ */
+export const AddCriterionParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const AddCriterionBody = zod.object({
+  name: zod.string(),
+  descriptor: zod.string(),
+  weight: zod.number(),
+});
+
+/**
+ * @summary Update a criterion's evidence, grade, or feedback
+ */
+export const UpdateCriterionParams = zod.object({
+  criterionId: zod.coerce.string(),
+});
+
+export const UpdateCriterionBody = zod.object({
+  name: zod.string().optional(),
+  descriptor: zod.string().optional(),
+  evidence: zod.string().optional(),
+  grade: zod
+    .union([
+      zod
+        .enum([
+          "outstanding",
+          "good",
+          "requires_improvement",
+          "inadequate",
+          "not_assessed",
+        ])
+        .describe("Standard grade levels for criteria and overall"),
+      zod.null(),
+    ])
+    .optional(),
+  feedback: zod.string().optional(),
+  weight: zod.number().optional(),
+});
+
+export const UpdateCriterionResponse = zod.object({
+  id: zod.string(),
+  assessmentId: zod.string(),
+  name: zod.string(),
+  descriptor: zod.string(),
+  evidence: zod
+    .string()
+    .describe("Observations and evidence captured by the evaluator"),
+  grade: zod
+    .union([
+      zod
+        .enum([
+          "outstanding",
+          "good",
+          "requires_improvement",
+          "inadequate",
+          "not_assessed",
+        ])
+        .describe("Standard grade levels for criteria and overall"),
+      zod.null(),
+    ])
+    .optional(),
+  feedback: zod.string(),
+  weight: zod.number(),
+  order: zod.number(),
+});
+
+/**
+ * @summary Delete a criterion
+ */
+export const DeleteCriterionParams = zod.object({
+  criterionId: zod.coerce.string(),
 });

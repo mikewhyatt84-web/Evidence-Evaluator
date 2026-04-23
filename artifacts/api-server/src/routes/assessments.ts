@@ -1,0 +1,444 @@
+import { Router, type IRouter } from "express";
+import { db, assessmentsTable, criteriaTable } from "@workspace/db";
+import { and, asc, desc, eq, ilike, or } from "drizzle-orm";
+import {
+  CreateAssessmentBody,
+  UpdateAssessmentBody,
+  AddCriterionBody,
+  UpdateCriterionBody,
+  ListAssessmentsQueryParams,
+  GetAssessmentParams,
+  UpdateAssessmentParams,
+  DeleteAssessmentParams,
+  AddCriterionParams,
+  UpdateCriterionParams,
+  DeleteCriterionParams,
+} from "@workspace/api-zod";
+import { newId } from "../lib/ids";
+import { findFramework } from "../lib/frameworks";
+
+const router: IRouter = Router();
+
+const GRADE_SCORE: Record<string, number> = {
+  outstanding: 4,
+  good: 3,
+  requires_improvement: 2,
+  inadequate: 1,
+};
+
+function serializeAssessment(
+  a: typeof assessmentsTable.$inferSelect,
+  criteria: (typeof criteriaTable.$inferSelect)[],
+) {
+  return {
+    id: a.id,
+    subjectName: a.subjectName,
+    subjectRole: a.subjectRole,
+    evaluatorName: a.evaluatorName,
+    frameworkId: a.frameworkId,
+    frameworkName: a.frameworkName,
+    status: a.status,
+    date: a.date,
+    context: a.context,
+    overallGrade: a.overallGrade,
+    strengths: a.strengths,
+    areasForImprovement: a.areasForImprovement,
+    overallFeedback: a.overallFeedback,
+    criteria: criteria
+      .sort((x, y) => x.order - y.order)
+      .map((c) => ({
+        id: c.id,
+        assessmentId: c.assessmentId,
+        name: c.name,
+        descriptor: c.descriptor,
+        evidence: c.evidence,
+        grade: c.grade,
+        feedback: c.feedback,
+        weight: c.weight,
+        order: c.order,
+      })),
+    createdAt: a.createdAt.toISOString(),
+    updatedAt: a.updatedAt.toISOString(),
+  };
+}
+
+router.get("/assessments/stats", async (_req, res) => {
+  const all = await db.select().from(assessmentsTable);
+  const allCriteria = await db.select().from(criteriaTable);
+
+  const draftCount = all.filter((a) => a.status === "draft").length;
+  const completeCount = all.filter((a) => a.status === "complete").length;
+
+  const completed = all.filter(
+    (a) => a.status === "complete" && a.overallGrade && GRADE_SCORE[a.overallGrade],
+  );
+  const averageScore =
+    completed.length === 0
+      ? 0
+      : completed.reduce((s, a) => s + (GRADE_SCORE[a.overallGrade!] ?? 0), 0) /
+        completed.length;
+
+  const grades: Array<"outstanding" | "good" | "requires_improvement" | "inadequate" | "not_assessed"> = [
+    "outstanding",
+    "good",
+    "requires_improvement",
+    "inadequate",
+    "not_assessed",
+  ];
+  const gradeDistribution = grades.map((grade) => ({
+    grade,
+    count: allCriteria.filter((c) => (c.grade ?? "not_assessed") === grade).length,
+  }));
+
+  const frameworkMap = new Map<string, number>();
+  for (const a of all) {
+    frameworkMap.set(a.frameworkName, (frameworkMap.get(a.frameworkName) ?? 0) + 1);
+  }
+  const byFramework = [...frameworkMap.entries()].map(([frameworkName, count]) => ({
+    frameworkName,
+    count,
+  }));
+
+  res.json({
+    totalAssessments: all.length,
+    draftCount,
+    completeCount,
+    averageScore: Math.round(averageScore * 100) / 100,
+    gradeDistribution,
+    byFramework,
+  });
+});
+
+router.get("/assessments/activity", async (_req, res) => {
+  const rows = await db
+    .select()
+    .from(assessmentsTable)
+    .orderBy(desc(assessmentsTable.updatedAt))
+    .limit(15);
+
+  const items = rows.map((a) => {
+    const action: "created" | "updated" | "completed" =
+      a.status === "complete"
+        ? "completed"
+        : a.createdAt.getTime() === a.updatedAt.getTime()
+          ? "created"
+          : "updated";
+    return {
+      id: `${a.id}-${a.updatedAt.toISOString()}`,
+      assessmentId: a.id,
+      subjectName: a.subjectName,
+      evaluatorName: a.evaluatorName,
+      action,
+      overallGrade: a.overallGrade,
+      timestamp: a.updatedAt.toISOString(),
+    };
+  });
+  res.json(items);
+});
+
+router.get("/assessments", async (req, res) => {
+  const parsed = ListAssessmentsQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const { status, search } = parsed.data;
+  const filters = [] as ReturnType<typeof eq>[];
+  if (status) filters.push(eq(assessmentsTable.status, status));
+  if (search) {
+    const like = `%${search}%`;
+    const orFilter = or(
+      ilike(assessmentsTable.subjectName, like),
+      ilike(assessmentsTable.evaluatorName, like),
+      ilike(assessmentsTable.frameworkName, like),
+      ilike(assessmentsTable.context, like),
+    );
+    if (orFilter) filters.push(orFilter as unknown as ReturnType<typeof eq>);
+  }
+  const where = filters.length ? and(...filters) : undefined;
+
+  const rows = where
+    ? await db.select().from(assessmentsTable).where(where).orderBy(desc(assessmentsTable.updatedAt))
+    : await db.select().from(assessmentsTable).orderBy(desc(assessmentsTable.updatedAt));
+
+  const allCriteria = await db.select().from(criteriaTable);
+  const criteriaByAssessment = new Map<string, typeof allCriteria>();
+  for (const c of allCriteria) {
+    const arr = criteriaByAssessment.get(c.assessmentId) ?? [];
+    arr.push(c);
+    criteriaByAssessment.set(c.assessmentId, arr);
+  }
+
+  const summaries = rows.map((a) => {
+    const cs = criteriaByAssessment.get(a.id) ?? [];
+    return {
+      id: a.id,
+      subjectName: a.subjectName,
+      subjectRole: a.subjectRole,
+      evaluatorName: a.evaluatorName,
+      frameworkName: a.frameworkName,
+      status: a.status,
+      date: a.date,
+      overallGrade: a.overallGrade,
+      criteriaCount: cs.length,
+      completedCount: cs.filter((c) => c.grade && c.grade !== "not_assessed").length,
+    };
+  });
+  res.json(summaries);
+});
+
+router.post("/assessments", async (req, res) => {
+  const parsed = CreateAssessmentBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const body = parsed.data;
+  const fw = findFramework(body.frameworkId);
+  if (!fw) {
+    res.status(400).json({ error: "Unknown framework" });
+    return;
+  }
+
+  const id = newId();
+  const date =
+    body.date instanceof Date
+      ? body.date.toISOString().slice(0, 10)
+      : String(body.date);
+
+  const [created] = await db
+    .insert(assessmentsTable)
+    .values({
+      id,
+      subjectName: body.subjectName,
+      subjectRole: body.subjectRole ?? "",
+      evaluatorName: body.evaluatorName,
+      frameworkId: fw.id,
+      frameworkName: fw.name,
+      status: "draft",
+      date,
+      context: body.context ?? "",
+    })
+    .returning();
+
+  const criteriaRows = fw.criteria.map((c, i) => ({
+    id: newId(),
+    assessmentId: id,
+    name: c.name,
+    descriptor: c.descriptor,
+    evidence: "",
+    grade: null as string | null,
+    feedback: "",
+    weight: c.weight,
+    order: i,
+  }));
+  if (criteriaRows.length) {
+    await db.insert(criteriaTable).values(criteriaRows);
+  }
+
+  const cs = await db
+    .select()
+    .from(criteriaTable)
+    .where(eq(criteriaTable.assessmentId, id))
+    .orderBy(asc(criteriaTable.order));
+
+  res.status(201).json(serializeAssessment(created, cs));
+});
+
+router.get("/assessments/:id", async (req, res) => {
+  const parsed = GetAssessmentParams.safeParse(req.params);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const id = parsed.data.id;
+  const [a] = await db
+    .select()
+    .from(assessmentsTable)
+    .where(eq(assessmentsTable.id, id));
+  if (!a) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+  const cs = await db
+    .select()
+    .from(criteriaTable)
+    .where(eq(criteriaTable.assessmentId, id))
+    .orderBy(asc(criteriaTable.order));
+  res.json(serializeAssessment(a, cs));
+});
+
+router.patch("/assessments/:id", async (req, res) => {
+  const params = UpdateAssessmentParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const body = UpdateAssessmentBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: body.error.message });
+    return;
+  }
+  const id = params.data.id;
+  const data = body.data;
+
+  const update: Record<string, unknown> = { updatedAt: new Date() };
+  if (data.subjectName !== undefined) update.subjectName = data.subjectName;
+  if (data.subjectRole !== undefined) update.subjectRole = data.subjectRole;
+  if (data.evaluatorName !== undefined) update.evaluatorName = data.evaluatorName;
+  if (data.date !== undefined) {
+    update.date =
+      data.date instanceof Date ? data.date.toISOString().slice(0, 10) : String(data.date);
+  }
+  if (data.context !== undefined) update.context = data.context;
+  if (data.status !== undefined) update.status = data.status;
+  if (data.overallGrade !== undefined) update.overallGrade = data.overallGrade;
+  if (data.strengths !== undefined) update.strengths = data.strengths;
+  if (data.areasForImprovement !== undefined) update.areasForImprovement = data.areasForImprovement;
+  if (data.overallFeedback !== undefined) update.overallFeedback = data.overallFeedback;
+
+  const [updated] = await db
+    .update(assessmentsTable)
+    .set(update)
+    .where(eq(assessmentsTable.id, id))
+    .returning();
+  if (!updated) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+  const cs = await db
+    .select()
+    .from(criteriaTable)
+    .where(eq(criteriaTable.assessmentId, id))
+    .orderBy(asc(criteriaTable.order));
+  res.json(serializeAssessment(updated, cs));
+});
+
+router.delete("/assessments/:id", async (req, res) => {
+  const params = DeleteAssessmentParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  await db.delete(assessmentsTable).where(eq(assessmentsTable.id, params.data.id));
+  res.status(204).end();
+});
+
+router.post("/assessments/:id/criteria", async (req, res) => {
+  const params = AddCriterionParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const body = AddCriterionBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: body.error.message });
+    return;
+  }
+  const assessmentId = params.data.id;
+  const existing = await db
+    .select()
+    .from(criteriaTable)
+    .where(eq(criteriaTable.assessmentId, assessmentId));
+  const nextOrder = existing.reduce((max, c) => Math.max(max, c.order), -1) + 1;
+
+  const [created] = await db
+    .insert(criteriaTable)
+    .values({
+      id: newId(),
+      assessmentId,
+      name: body.data.name,
+      descriptor: body.data.descriptor ?? "",
+      evidence: "",
+      grade: null,
+      feedback: "",
+      weight: body.data.weight,
+      order: nextOrder,
+    })
+    .returning();
+
+  await db
+    .update(assessmentsTable)
+    .set({ updatedAt: new Date() })
+    .where(eq(assessmentsTable.id, assessmentId));
+
+  res.status(201).json({
+    id: created.id,
+    assessmentId: created.assessmentId,
+    name: created.name,
+    descriptor: created.descriptor,
+    evidence: created.evidence,
+    grade: created.grade,
+    feedback: created.feedback,
+    weight: created.weight,
+    order: created.order,
+  });
+});
+
+router.patch("/criteria/:criterionId", async (req, res) => {
+  const params = UpdateCriterionParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const body = UpdateCriterionBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: body.error.message });
+    return;
+  }
+  const update: Record<string, unknown> = {};
+  if (body.data.name !== undefined) update.name = body.data.name;
+  if (body.data.descriptor !== undefined) update.descriptor = body.data.descriptor;
+  if (body.data.evidence !== undefined) update.evidence = body.data.evidence;
+  if (body.data.grade !== undefined) update.grade = body.data.grade;
+  if (body.data.feedback !== undefined) update.feedback = body.data.feedback;
+  if (body.data.weight !== undefined) update.weight = body.data.weight;
+
+  const [updated] = await db
+    .update(criteriaTable)
+    .set(update)
+    .where(eq(criteriaTable.id, params.data.criterionId))
+    .returning();
+  if (!updated) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+  await db
+    .update(assessmentsTable)
+    .set({ updatedAt: new Date() })
+    .where(eq(assessmentsTable.id, updated.assessmentId));
+
+  res.json({
+    id: updated.id,
+    assessmentId: updated.assessmentId,
+    name: updated.name,
+    descriptor: updated.descriptor,
+    evidence: updated.evidence,
+    grade: updated.grade,
+    feedback: updated.feedback,
+    weight: updated.weight,
+    order: updated.order,
+  });
+});
+
+router.delete("/criteria/:criterionId", async (req, res) => {
+  const params = DeleteCriterionParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const [existing] = await db
+    .select()
+    .from(criteriaTable)
+    .where(eq(criteriaTable.id, params.data.criterionId));
+  if (existing) {
+    await db.delete(criteriaTable).where(eq(criteriaTable.id, params.data.criterionId));
+    await db
+      .update(assessmentsTable)
+      .set({ updatedAt: new Date() })
+      .where(eq(assessmentsTable.id, existing.assessmentId));
+  }
+  res.status(204).end();
+});
+
+export default router;

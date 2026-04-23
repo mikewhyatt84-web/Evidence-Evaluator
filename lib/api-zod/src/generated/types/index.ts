@@ -6,4 +6,22 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./activityItem";
+export * from "./activityItemAction";
+export * from "./addCriterionBody";
+export * from "./assessment";
+export * from "./assessmentStats";
+export * from "./assessmentStatsByFrameworkItem";
+export * from "./assessmentStatsGradeDistributionItem";
+export * from "./assessmentStatus";
+export * from "./assessmentSummary";
+export * from "./createAssessmentBody";
+export * from "./criterion";
+export * from "./framework";
+export * from "./frameworkCriterion";
+export * from "./gradeLevel";
 export * from "./healthStatus";
+export * from "./listAssessmentsParams";
+export * from "./listAssessmentsStatus";
+export * from "./updateAssessmentBody";
+export * from "./updateCriterionBody";

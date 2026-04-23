@@ -8,3 +8,176 @@
 export interface HealthStatus {
   status: string;
 }
+
+/**
+ * Standard grade levels for criteria and overall
+ */
+export type GradeLevel = (typeof GradeLevel)[keyof typeof GradeLevel];
+
+export const GradeLevel = {
+  outstanding: "outstanding",
+  good: "good",
+  requires_improvement: "requires_improvement",
+  inadequate: "inadequate",
+  not_assessed: "not_assessed",
+} as const;
+
+export type AssessmentStatus =
+  (typeof AssessmentStatus)[keyof typeof AssessmentStatus];
+
+export const AssessmentStatus = {
+  draft: "draft",
+  complete: "complete",
+} as const;
+
+export interface FrameworkCriterion {
+  name: string;
+  /** What strong evidence looks like */
+  descriptor: string;
+  weight: number;
+}
+
+export interface Framework {
+  id: string;
+  name: string;
+  description: string;
+  criteria: FrameworkCriterion[];
+}
+
+export interface Criterion {
+  id: string;
+  assessmentId: string;
+  name: string;
+  descriptor: string;
+  /** Observations and evidence captured by the evaluator */
+  evidence: string;
+  grade?: GradeLevel | null;
+  feedback: string;
+  weight: number;
+  order: number;
+}
+
+export interface AssessmentSummary {
+  id: string;
+  subjectName: string;
+  subjectRole: string;
+  evaluatorName: string;
+  frameworkName: string;
+  status: AssessmentStatus;
+  date: string;
+  overallGrade?: GradeLevel | null;
+  criteriaCount: number;
+  /** Number of criteria that have a grade assigned */
+  completedCount: number;
+}
+
+export interface Assessment {
+  id: string;
+  subjectName: string;
+  subjectRole: string;
+  evaluatorName: string;
+  frameworkId: string;
+  frameworkName: string;
+  status: AssessmentStatus;
+  date: string;
+  /** Setting / lesson / project being observed */
+  context: string;
+  overallGrade?: GradeLevel | null;
+  strengths: string;
+  areasForImprovement: string;
+  overallFeedback: string;
+  criteria: Criterion[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateAssessmentBody {
+  /** @minLength 1 */
+  subjectName: string;
+  subjectRole: string;
+  /** @minLength 1 */
+  evaluatorName: string;
+  frameworkId: string;
+  date: string;
+  context: string;
+}
+
+export interface UpdateAssessmentBody {
+  subjectName?: string;
+  subjectRole?: string;
+  evaluatorName?: string;
+  date?: string;
+  context?: string;
+  status?: AssessmentStatus;
+  overallGrade?: GradeLevel | null;
+  strengths?: string;
+  areasForImprovement?: string;
+  overallFeedback?: string;
+}
+
+export interface AddCriterionBody {
+  name: string;
+  descriptor: string;
+  weight: number;
+}
+
+export interface UpdateCriterionBody {
+  name?: string;
+  descriptor?: string;
+  evidence?: string;
+  grade?: GradeLevel | null;
+  feedback?: string;
+  weight?: number;
+}
+
+export type AssessmentStatsGradeDistributionItem = {
+  grade: GradeLevel;
+  count: number;
+};
+
+export type AssessmentStatsByFrameworkItem = {
+  frameworkName: string;
+  count: number;
+};
+
+export interface AssessmentStats {
+  totalAssessments: number;
+  draftCount: number;
+  completeCount: number;
+  /** Average overall score (1-4 scale, computed from completed assessments) */
+  averageScore: number;
+  gradeDistribution: AssessmentStatsGradeDistributionItem[];
+  byFramework: AssessmentStatsByFrameworkItem[];
+}
+
+export type ActivityItemAction =
+  (typeof ActivityItemAction)[keyof typeof ActivityItemAction];
+
+export const ActivityItemAction = {
+  created: "created",
+  updated: "updated",
+  completed: "completed",
+} as const;
+
+export interface ActivityItem {
+  id: string;
+  assessmentId: string;
+  subjectName: string;
+  evaluatorName: string;
+  action: ActivityItemAction;
+  overallGrade?: GradeLevel | null;
+  timestamp: string;
+}
+
+export type ListAssessmentsParams = {
+  status?: ListAssessmentsStatus;
+  search?: string;
+};
+
+export type ListAssessmentsStatus =
+  (typeof ListAssessmentsStatus)[keyof typeof ListAssessmentsStatus];
+
+export const ListAssessmentsStatus = {
+  draft: "draft",
+  complete: "complete",
+} as const;

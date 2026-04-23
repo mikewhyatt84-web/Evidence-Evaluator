@@ -10,13 +10,16 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: assessments
+    description: Assessment operations
+  - name: frameworks
+    description: Assessment framework templates
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +27,212 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /frameworks:
+    get:
+      operationId: listFrameworks
+      tags: [frameworks]
+      summary: List available assessment framework templates
+      responses:
+        "200":
+          description: List of frameworks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Framework"
+
+  /assessments/stats:
+    get:
+      operationId: getAssessmentStats
+      tags: [assessments]
+      summary: Aggregate stats across all assessments
+      responses:
+        "200":
+          description: Stats summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssessmentStats"
+
+  /assessments/activity:
+    get:
+      operationId: getRecentActivity
+      tags: [assessments]
+      summary: Recent assessment activity feed
+      responses:
+        "200":
+          description: Recent activity
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityItem"
+
+  /assessments:
+    get:
+      operationId: listAssessments
+      tags: [assessments]
+      summary: List assessments
+      parameters:
+        - in: query
+          name: status
+          required: false
+          schema:
+            type: string
+            enum: [draft, complete]
+        - in: query
+          name: search
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of assessments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AssessmentSummary"
+    post:
+      operationId: createAssessment
+      tags: [assessments]
+      summary: Create a new assessment from a framework template
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAssessmentBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assessment"
+
+  /assessments/{id}:
+    get:
+      operationId: getAssessment
+      tags: [assessments]
+      summary: Get a single assessment with all its criteria
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Assessment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assessment"
+    patch:
+      operationId: updateAssessment
+      tags: [assessments]
+      summary: Update an assessment's metadata or overall grade and feedback
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAssessmentBody"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assessment"
+    delete:
+      operationId: deleteAssessment
+      tags: [assessments]
+      summary: Delete an assessment
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  /assessments/{id}/criteria:
+    post:
+      operationId: addCriterion
+      tags: [assessments]
+      summary: Add a custom criterion to an assessment
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddCriterionBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Criterion"
+
+  /criteria/{criterionId}:
+    patch:
+      operationId: updateCriterion
+      tags: [assessments]
+      summary: Update a criterion's evidence, grade, or feedback
+      parameters:
+        - in: path
+          name: criterionId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCriterionBody"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Criterion"
+    delete:
+      operationId: deleteCriterion
+      tags: [assessments]
+      summary: Delete a criterion
+      parameters:
+        - in: path
+          name: criterionId
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +240,273 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    GradeLevel:
+      type: string
+      enum: [outstanding, good, requires_improvement, inadequate, not_assessed]
+      description: Standard grade levels for criteria and overall
+
+    AssessmentStatus:
+      type: string
+      enum: [draft, complete]
+
+    Framework:
+      type: object
+      required: [id, name, description, criteria]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        criteria:
+          type: array
+          items:
+            $ref: "#/components/schemas/FrameworkCriterion"
+
+    FrameworkCriterion:
+      type: object
+      required: [name, descriptor, weight]
+      properties:
+        name:
+          type: string
+        descriptor:
+          type: string
+          description: What strong evidence looks like
+        weight:
+          type: number
+
+    Criterion:
+      type: object
+      required: [id, assessmentId, name, descriptor, evidence, feedback, weight, order]
+      properties:
+        id:
+          type: string
+        assessmentId:
+          type: string
+        name:
+          type: string
+        descriptor:
+          type: string
+        evidence:
+          type: string
+          description: Observations and evidence captured by the evaluator
+        grade:
+          oneOf:
+            - $ref: "#/components/schemas/GradeLevel"
+            - type: "null"
+        feedback:
+          type: string
+        weight:
+          type: number
+        order:
+          type: integer
+
+    AssessmentSummary:
+      type: object
+      required: [id, subjectName, subjectRole, evaluatorName, frameworkName, status, date, criteriaCount, completedCount]
+      properties:
+        id:
+          type: string
+        subjectName:
+          type: string
+        subjectRole:
+          type: string
+        evaluatorName:
+          type: string
+        frameworkName:
+          type: string
+        status:
+          $ref: "#/components/schemas/AssessmentStatus"
+        date:
+          type: string
+          format: date
+        overallGrade:
+          oneOf:
+            - $ref: "#/components/schemas/GradeLevel"
+            - type: "null"
+        criteriaCount:
+          type: integer
+        completedCount:
+          type: integer
+          description: Number of criteria that have a grade assigned
+
+    Assessment:
+      type: object
+      required: [id, subjectName, subjectRole, evaluatorName, frameworkId, frameworkName, status, date, context, strengths, areasForImprovement, overallFeedback, criteria, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        subjectName:
+          type: string
+        subjectRole:
+          type: string
+        evaluatorName:
+          type: string
+        frameworkId:
+          type: string
+        frameworkName:
+          type: string
+        status:
+          $ref: "#/components/schemas/AssessmentStatus"
+        date:
+          type: string
+          format: date
+        context:
+          type: string
+          description: Setting / lesson / project being observed
+        overallGrade:
+          oneOf:
+            - $ref: "#/components/schemas/GradeLevel"
+            - type: "null"
+        strengths:
+          type: string
+        areasForImprovement:
+          type: string
+        overallFeedback:
+          type: string
+        criteria:
+          type: array
+          items:
+            $ref: "#/components/schemas/Criterion"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CreateAssessmentBody:
+      type: object
+      required: [subjectName, subjectRole, evaluatorName, frameworkId, date, context]
+      properties:
+        subjectName:
+          type: string
+          minLength: 1
+        subjectRole:
+          type: string
+        evaluatorName:
+          type: string
+          minLength: 1
+        frameworkId:
+          type: string
+        date:
+          type: string
+          format: date
+        context:
+          type: string
+
+    UpdateAssessmentBody:
+      type: object
+      properties:
+        subjectName:
+          type: string
+        subjectRole:
+          type: string
+        evaluatorName:
+          type: string
+        date:
+          type: string
+          format: date
+        context:
+          type: string
+        status:
+          $ref: "#/components/schemas/AssessmentStatus"
+        overallGrade:
+          oneOf:
+            - $ref: "#/components/schemas/GradeLevel"
+            - type: "null"
+        strengths:
+          type: string
+        areasForImprovement:
+          type: string
+        overallFeedback:
+          type: string
+
+    AddCriterionBody:
+      type: object
+      required: [name, descriptor, weight]
+      properties:
+        name:
+          type: string
+        descriptor:
+          type: string
+        weight:
+          type: number
+
+    UpdateCriterionBody:
+      type: object
+      properties:
+        name:
+          type: string
+        descriptor:
+          type: string
+        evidence:
+          type: string
+        grade:
+          oneOf:
+            - $ref: "#/components/schemas/GradeLevel"
+            - type: "null"
+        feedback:
+          type: string
+        weight:
+          type: number
+
+    AssessmentStats:
+      type: object
+      required: [totalAssessments, draftCount, completeCount, averageScore, gradeDistribution, byFramework]
+      properties:
+        totalAssessments:
+          type: integer
+        draftCount:
+          type: integer
+        completeCount:
+          type: integer
+        averageScore:
+          type: number
+          description: Average overall score (1-4 scale, computed from completed assessments)
+        gradeDistribution:
+          type: array
+          items:
+            type: object
+            required: [grade, count]
+            properties:
+              grade:
+                $ref: "#/components/schemas/GradeLevel"
+              count:
+                type: integer
+        byFramework:
+          type: array
+          items:
+            type: object
+            required: [frameworkName, count]
+            properties:
+              frameworkName:
+                type: string
+              count:
+                type: integer
+
+    ActivityItem:
+      type: object
+      required: [id, assessmentId, subjectName, evaluatorName, action, timestamp]
+      properties:
+        id:
+          type: string
+        assessmentId:
+          type: string
+        subjectName:
+          type: string
+        evaluatorName:
+          type: string
+        action:
+          type: string
+          enum: [created, updated, completed]
+        overallGrade:
+          oneOf:
+            - $ref: "#/components/schemas/GradeLevel"
+            - type: "null"
+        timestamp:
+          type: string
+          format: date-time

@@ -5,18 +5,34 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
+  MutationFunction,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { HealthStatus } from "./api.schemas";
+import type {
+  ActivityItem,
+  AddCriterionBody,
+  Assessment,
+  AssessmentStats,
+  AssessmentSummary,
+  CreateAssessmentBody,
+  Criterion,
+  Framework,
+  HealthStatus,
+  ListAssessmentsParams,
+  UpdateAssessmentBody,
+  UpdateCriterionBody,
+} from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
-import type { ErrorType } from "../custom-fetch";
+import type { ErrorType, BodyType } from "../custom-fetch";
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -25,7 +41,6 @@ type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const getHealthCheckUrl = () => {
@@ -99,3 +114,924 @@ export function useHealthCheck<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary List available assessment framework templates
+ */
+export const getListFrameworksUrl = () => {
+  return `/api/frameworks`;
+};
+
+export const listFrameworks = async (
+  options?: RequestInit,
+): Promise<Framework[]> => {
+  return customFetch<Framework[]>(getListFrameworksUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListFrameworksQueryKey = () => {
+  return [`/api/frameworks`] as const;
+};
+
+export const getListFrameworksQueryOptions = <
+  TData = Awaited<ReturnType<typeof listFrameworks>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listFrameworks>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListFrameworksQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listFrameworks>>> = ({
+    signal,
+  }) => listFrameworks({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listFrameworks>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListFrameworksQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listFrameworks>>
+>;
+export type ListFrameworksQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List available assessment framework templates
+ */
+
+export function useListFrameworks<
+  TData = Awaited<ReturnType<typeof listFrameworks>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listFrameworks>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListFrameworksQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Aggregate stats across all assessments
+ */
+export const getGetAssessmentStatsUrl = () => {
+  return `/api/assessments/stats`;
+};
+
+export const getAssessmentStats = async (
+  options?: RequestInit,
+): Promise<AssessmentStats> => {
+  return customFetch<AssessmentStats>(getGetAssessmentStatsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAssessmentStatsQueryKey = () => {
+  return [`/api/assessments/stats`] as const;
+};
+
+export const getGetAssessmentStatsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAssessmentStats>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAssessmentStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAssessmentStatsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAssessmentStats>>
+  > = ({ signal }) => getAssessmentStats({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAssessmentStats>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAssessmentStatsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAssessmentStats>>
+>;
+export type GetAssessmentStatsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Aggregate stats across all assessments
+ */
+
+export function useGetAssessmentStats<
+  TData = Awaited<ReturnType<typeof getAssessmentStats>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAssessmentStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAssessmentStatsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Recent assessment activity feed
+ */
+export const getGetRecentActivityUrl = () => {
+  return `/api/assessments/activity`;
+};
+
+export const getRecentActivity = async (
+  options?: RequestInit,
+): Promise<ActivityItem[]> => {
+  return customFetch<ActivityItem[]>(getGetRecentActivityUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetRecentActivityQueryKey = () => {
+  return [`/api/assessments/activity`] as const;
+};
+
+export const getGetRecentActivityQueryOptions = <
+  TData = Awaited<ReturnType<typeof getRecentActivity>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getRecentActivity>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetRecentActivityQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getRecentActivity>>
+  > = ({ signal }) => getRecentActivity({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getRecentActivity>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetRecentActivityQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getRecentActivity>>
+>;
+export type GetRecentActivityQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Recent assessment activity feed
+ */
+
+export function useGetRecentActivity<
+  TData = Awaited<ReturnType<typeof getRecentActivity>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getRecentActivity>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetRecentActivityQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary List assessments
+ */
+export const getListAssessmentsUrl = (params?: ListAssessmentsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/assessments?${stringifiedParams}`
+    : `/api/assessments`;
+};
+
+export const listAssessments = async (
+  params?: ListAssessmentsParams,
+  options?: RequestInit,
+): Promise<AssessmentSummary[]> => {
+  return customFetch<AssessmentSummary[]>(getListAssessmentsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListAssessmentsQueryKey = (params?: ListAssessmentsParams) => {
+  return [`/api/assessments`, ...(params ? [params] : [])] as const;
+};
+
+export const getListAssessmentsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAssessments>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListAssessmentsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAssessments>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListAssessmentsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listAssessments>>> = ({
+    signal,
+  }) => listAssessments(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAssessments>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAssessmentsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listAssessments>>
+>;
+export type ListAssessmentsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List assessments
+ */
+
+export function useListAssessments<
+  TData = Awaited<ReturnType<typeof listAssessments>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListAssessmentsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAssessments>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAssessmentsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a new assessment from a framework template
+ */
+export const getCreateAssessmentUrl = () => {
+  return `/api/assessments`;
+};
+
+export const createAssessment = async (
+  createAssessmentBody: CreateAssessmentBody,
+  options?: RequestInit,
+): Promise<Assessment> => {
+  return customFetch<Assessment>(getCreateAssessmentUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createAssessmentBody),
+  });
+};
+
+export const getCreateAssessmentMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAssessment>>,
+    TError,
+    { data: BodyType<CreateAssessmentBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createAssessment>>,
+  TError,
+  { data: BodyType<CreateAssessmentBody> },
+  TContext
+> => {
+  const mutationKey = ["createAssessment"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createAssessment>>,
+    { data: BodyType<CreateAssessmentBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createAssessment(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateAssessmentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createAssessment>>
+>;
+export type CreateAssessmentMutationBody = BodyType<CreateAssessmentBody>;
+export type CreateAssessmentMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a new assessment from a framework template
+ */
+export const useCreateAssessment = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAssessment>>,
+    TError,
+    { data: BodyType<CreateAssessmentBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createAssessment>>,
+  TError,
+  { data: BodyType<CreateAssessmentBody> },
+  TContext
+> => {
+  return useMutation(getCreateAssessmentMutationOptions(options));
+};
+
+/**
+ * @summary Get a single assessment with all its criteria
+ */
+export const getGetAssessmentUrl = (id: string) => {
+  return `/api/assessments/${id}`;
+};
+
+export const getAssessment = async (
+  id: string,
+  options?: RequestInit,
+): Promise<Assessment> => {
+  return customFetch<Assessment>(getGetAssessmentUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAssessmentQueryKey = (id: string) => {
+  return [`/api/assessments/${id}`] as const;
+};
+
+export const getGetAssessmentQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAssessment>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAssessment>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAssessmentQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAssessment>>> = ({
+    signal,
+  }) => getAssessment(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAssessment>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAssessmentQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAssessment>>
+>;
+export type GetAssessmentQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get a single assessment with all its criteria
+ */
+
+export function useGetAssessment<
+  TData = Awaited<ReturnType<typeof getAssessment>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAssessment>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAssessmentQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update an assessment's metadata or overall grade and feedback
+ */
+export const getUpdateAssessmentUrl = (id: string) => {
+  return `/api/assessments/${id}`;
+};
+
+export const updateAssessment = async (
+  id: string,
+  updateAssessmentBody: UpdateAssessmentBody,
+  options?: RequestInit,
+): Promise<Assessment> => {
+  return customFetch<Assessment>(getUpdateAssessmentUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateAssessmentBody),
+  });
+};
+
+export const getUpdateAssessmentMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAssessment>>,
+    TError,
+    { id: string; data: BodyType<UpdateAssessmentBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateAssessment>>,
+  TError,
+  { id: string; data: BodyType<UpdateAssessmentBody> },
+  TContext
+> => {
+  const mutationKey = ["updateAssessment"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateAssessment>>,
+    { id: string; data: BodyType<UpdateAssessmentBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateAssessment(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateAssessmentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateAssessment>>
+>;
+export type UpdateAssessmentMutationBody = BodyType<UpdateAssessmentBody>;
+export type UpdateAssessmentMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update an assessment's metadata or overall grade and feedback
+ */
+export const useUpdateAssessment = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAssessment>>,
+    TError,
+    { id: string; data: BodyType<UpdateAssessmentBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateAssessment>>,
+  TError,
+  { id: string; data: BodyType<UpdateAssessmentBody> },
+  TContext
+> => {
+  return useMutation(getUpdateAssessmentMutationOptions(options));
+};
+
+/**
+ * @summary Delete an assessment
+ */
+export const getDeleteAssessmentUrl = (id: string) => {
+  return `/api/assessments/${id}`;
+};
+
+export const deleteAssessment = async (
+  id: string,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteAssessmentUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteAssessmentMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAssessment>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteAssessment>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteAssessment"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteAssessment>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteAssessment(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteAssessmentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteAssessment>>
+>;
+
+export type DeleteAssessmentMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete an assessment
+ */
+export const useDeleteAssessment = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAssessment>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteAssessment>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteAssessmentMutationOptions(options));
+};
+
+/**
+ * @summary Add a custom criterion to an assessment
+ */
+export const getAddCriterionUrl = (id: string) => {
+  return `/api/assessments/${id}/criteria`;
+};
+
+export const addCriterion = async (
+  id: string,
+  addCriterionBody: AddCriterionBody,
+  options?: RequestInit,
+): Promise<Criterion> => {
+  return customFetch<Criterion>(getAddCriterionUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(addCriterionBody),
+  });
+};
+
+export const getAddCriterionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addCriterion>>,
+    TError,
+    { id: string; data: BodyType<AddCriterionBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof addCriterion>>,
+  TError,
+  { id: string; data: BodyType<AddCriterionBody> },
+  TContext
+> => {
+  const mutationKey = ["addCriterion"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof addCriterion>>,
+    { id: string; data: BodyType<AddCriterionBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return addCriterion(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddCriterionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof addCriterion>>
+>;
+export type AddCriterionMutationBody = BodyType<AddCriterionBody>;
+export type AddCriterionMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Add a custom criterion to an assessment
+ */
+export const useAddCriterion = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addCriterion>>,
+    TError,
+    { id: string; data: BodyType<AddCriterionBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof addCriterion>>,
+  TError,
+  { id: string; data: BodyType<AddCriterionBody> },
+  TContext
+> => {
+  return useMutation(getAddCriterionMutationOptions(options));
+};
+
+/**
+ * @summary Update a criterion's evidence, grade, or feedback
+ */
+export const getUpdateCriterionUrl = (criterionId: string) => {
+  return `/api/criteria/${criterionId}`;
+};
+
+export const updateCriterion = async (
+  criterionId: string,
+  updateCriterionBody: UpdateCriterionBody,
+  options?: RequestInit,
+): Promise<Criterion> => {
+  return customFetch<Criterion>(getUpdateCriterionUrl(criterionId), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateCriterionBody),
+  });
+};
+
+export const getUpdateCriterionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateCriterion>>,
+    TError,
+    { criterionId: string; data: BodyType<UpdateCriterionBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateCriterion>>,
+  TError,
+  { criterionId: string; data: BodyType<UpdateCriterionBody> },
+  TContext
+> => {
+  const mutationKey = ["updateCriterion"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateCriterion>>,
+    { criterionId: string; data: BodyType<UpdateCriterionBody> }
+  > = (props) => {
+    const { criterionId, data } = props ?? {};
+
+    return updateCriterion(criterionId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateCriterionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateCriterion>>
+>;
+export type UpdateCriterionMutationBody = BodyType<UpdateCriterionBody>;
+export type UpdateCriterionMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update a criterion's evidence, grade, or feedback
+ */
+export const useUpdateCriterion = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateCriterion>>,
+    TError,
+    { criterionId: string; data: BodyType<UpdateCriterionBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateCriterion>>,
+  TError,
+  { criterionId: string; data: BodyType<UpdateCriterionBody> },
+  TContext
+> => {
+  return useMutation(getUpdateCriterionMutationOptions(options));
+};
+
+/**
+ * @summary Delete a criterion
+ */
+export const getDeleteCriterionUrl = (criterionId: string) => {
+  return `/api/criteria/${criterionId}`;
+};
+
+export const deleteCriterion = async (
+  criterionId: string,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteCriterionUrl(criterionId), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteCriterionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteCriterion>>,
+    TError,
+    { criterionId: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteCriterion>>,
+  TError,
+  { criterionId: string },
+  TContext
+> => {
+  const mutationKey = ["deleteCriterion"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteCriterion>>,
+    { criterionId: string }
+  > = (props) => {
+    const { criterionId } = props ?? {};
+
+    return deleteCriterion(criterionId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteCriterionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteCriterion>>
+>;
+
+export type DeleteCriterionMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a criterion
+ */
+export const useDeleteCriterion = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteCriterion>>,
+    TError,
+    { criterionId: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteCriterion>>,
+  TError,
+  { criterionId: string },
+  TContext
+> => {
+  return useMutation(getDeleteCriterionMutationOptions(options));
+};
