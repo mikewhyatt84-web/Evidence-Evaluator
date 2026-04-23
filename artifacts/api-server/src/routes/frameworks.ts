@@ -46,6 +46,57 @@ router.post("/frameworks", async (req, res) => {
   });
 });
 
+router.put("/frameworks/:id", async (req, res) => {
+  const { id } = req.params;
+  if (FRAMEWORKS.some((f) => f.id === id)) {
+    res.status(400).json({ error: "cannot_edit_builtin" });
+    return;
+  }
+  const parsed = CreateFrameworkBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "invalid_body", details: parsed.error.flatten() });
+    return;
+  }
+  const existing = await db.query.customFrameworksTable.findFirst({
+    where: eq(customFrameworksTable.id, id),
+  });
+  if (!existing) {
+    res.status(404).json({ error: "not_found" });
+    return;
+  }
+  const { name, description, criteria } = parsed.data;
+  await db.transaction(async (tx) => {
+    await tx
+      .update(customFrameworksTable)
+      .set({ name, description: description ?? "" })
+      .where(eq(customFrameworksTable.id, id));
+    await tx
+      .delete(customFrameworkCriteriaTable)
+      .where(eq(customFrameworkCriteriaTable.frameworkId, id));
+    await tx.insert(customFrameworkCriteriaTable).values(
+      criteria.map((c, i) => ({
+        id: newId(),
+        frameworkId: id,
+        name: c.name,
+        descriptor: c.descriptor ?? "",
+        weight: c.weight ?? 1,
+        order: i,
+      })),
+    );
+  });
+  res.json({
+    id,
+    name,
+    description: description ?? "",
+    isCustom: true,
+    criteria: criteria.map((c) => ({
+      name: c.name,
+      descriptor: c.descriptor ?? "",
+      weight: c.weight ?? 1,
+    })),
+  });
+});
+
 router.delete("/frameworks/:id", async (req, res) => {
   const { id } = req.params;
   if (FRAMEWORKS.some((f) => f.id === id)) {

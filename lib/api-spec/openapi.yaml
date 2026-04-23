@@ -61,6 +61,29 @@ paths:
                 $ref: "#/components/schemas/Framework"
 
   /frameworks/{id}:
+    put:
+      operationId: updateFramework
+      tags: [frameworks]
+      summary: Update a custom framework (built-in templates cannot be edited)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFrameworkBody"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Framework"
     delete:
       operationId: deleteFramework
       tags: [frameworks]

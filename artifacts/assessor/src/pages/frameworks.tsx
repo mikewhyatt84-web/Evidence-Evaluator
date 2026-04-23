@@ -1,9 +1,10 @@
 import { useState, type ChangeEvent, type DragEvent } from "react";
 import { Link } from "wouter";
-import { ArrowLeft, Plus, Trash2, Sparkles, Lock, Copy, GripVertical } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Sparkles, Lock, Copy, GripVertical, Pencil } from "lucide-react";
 import {
   useListFrameworks,
   useCreateFramework,
+  useUpdateFramework,
   useDeleteFramework,
   getListFrameworksQueryKey,
 } from "@workspace/api-client-react";
@@ -35,9 +36,11 @@ export default function FrameworksPage() {
   const qc = useQueryClient();
   const { data: frameworks, isLoading } = useListFrameworks();
   const createFramework = useCreateFramework();
+  const updateFramework = useUpdateFramework();
   const deleteFramework = useDeleteFramework();
 
   const [open, setOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [criteria, setCriteria] = useState<DraftCriterion[]>([
@@ -77,13 +80,27 @@ export default function FrameworksPage() {
   };
 
   const reset = () => {
+    setEditingId(null);
     setName("");
     setDescription("");
     setCriteria([{ name: "", descriptor: "" }]);
   };
 
   const duplicateFrom = (fw: { name: string; description: string; criteria: Array<{ name: string; descriptor: string }> }) => {
+    setEditingId(null);
     setName(`${fw.name} (copy)`);
+    setDescription(fw.description);
+    setCriteria(
+      fw.criteria.length > 0
+        ? fw.criteria.map((c) => ({ name: c.name, descriptor: c.descriptor }))
+        : [{ name: "", descriptor: "" }],
+    );
+    setOpen(true);
+  };
+
+  const editCustom = (fw: { id: string; name: string; description: string; criteria: Array<{ name: string; descriptor: string }> }) => {
+    setEditingId(fw.id);
+    setName(fw.name);
     setDescription(fw.description);
     setCriteria(
       fw.criteria.length > 0
@@ -122,19 +139,23 @@ export default function FrameworksPage() {
       return;
     }
     try {
-      await createFramework.mutateAsync({
-        data: {
-          name: trimmedName,
-          description: description.trim(),
-          criteria: cleaned,
-        },
-      });
-      toast.success("Framework created");
+      const payload = {
+        name: trimmedName,
+        description: description.trim(),
+        criteria: cleaned,
+      };
+      if (editingId) {
+        await updateFramework.mutateAsync({ id: editingId, data: payload });
+        toast.success("Framework updated");
+      } else {
+        await createFramework.mutateAsync({ data: payload });
+        toast.success("Framework created");
+      }
       qc.invalidateQueries({ queryKey: getListFrameworksQueryKey() });
       setOpen(false);
       reset();
     } catch {
-      toast.error("Failed to create framework");
+      toast.error(editingId ? "Failed to update framework" : "Failed to create framework");
     }
   };
 
@@ -169,9 +190,11 @@ export default function FrameworksPage() {
             </DialogTrigger>
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
-                <DialogTitle>Create custom framework</DialogTitle>
+                <DialogTitle>{editingId ? "Edit framework" : "Create custom framework"}</DialogTitle>
                 <DialogDescription>
-                  Define a reusable set of criteria that evaluators can pick when starting an assessment.
+                  {editingId
+                    ? "Changes apply to future assessments. Existing assessments using this framework keep their original criteria."
+                    : "Define a reusable set of criteria that evaluators can pick when starting an assessment."}
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-4 py-2">
@@ -250,8 +273,17 @@ export default function FrameworksPage() {
                 <Button variant="outline" onClick={() => setOpen(false)}>
                   Cancel
                 </Button>
-                <Button onClick={handleCreate} disabled={createFramework.isPending}>
-                  {createFramework.isPending ? "Creating…" : "Create framework"}
+                <Button
+                  onClick={handleCreate}
+                  disabled={createFramework.isPending || updateFramework.isPending}
+                >
+                  {editingId
+                    ? updateFramework.isPending
+                      ? "Saving…"
+                      : "Save changes"
+                    : createFramework.isPending
+                      ? "Creating…"
+                      : "Create framework"}
                 </Button>
               </DialogFooter>
             </DialogContent>
@@ -294,13 +326,22 @@ export default function FrameworksPage() {
                       <Copy className="h-4 w-4 mr-1" /> Duplicate
                     </Button>
                     {fw.isCustom && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleDelete(fw.id, fw.name)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => editCustom(fw)}
+                        >
+                          <Pencil className="h-4 w-4 mr-1" /> Edit
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleDelete(fw.id, fw.name)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </>
                     )}
                   </div>
                 </div>

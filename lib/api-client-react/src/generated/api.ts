@@ -278,6 +278,93 @@ export const useCreateFramework = <
 };
 
 /**
+ * @summary Update a custom framework (built-in templates cannot be edited)
+ */
+export const getUpdateFrameworkUrl = (id: string) => {
+  return `/api/frameworks/${id}`;
+};
+
+export const updateFramework = async (
+  id: string,
+  createFrameworkBody: CreateFrameworkBody,
+  options?: RequestInit,
+): Promise<Framework> => {
+  return customFetch<Framework>(getUpdateFrameworkUrl(id), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createFrameworkBody),
+  });
+};
+
+export const getUpdateFrameworkMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateFramework>>,
+    TError,
+    { id: string; data: BodyType<CreateFrameworkBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateFramework>>,
+  TError,
+  { id: string; data: BodyType<CreateFrameworkBody> },
+  TContext
+> => {
+  const mutationKey = ["updateFramework"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateFramework>>,
+    { id: string; data: BodyType<CreateFrameworkBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateFramework(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateFrameworkMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateFramework>>
+>;
+export type UpdateFrameworkMutationBody = BodyType<CreateFrameworkBody>;
+export type UpdateFrameworkMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update a custom framework (built-in templates cannot be edited)
+ */
+export const useUpdateFramework = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateFramework>>,
+    TError,
+    { id: string; data: BodyType<CreateFrameworkBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateFramework>>,
+  TError,
+  { id: string; data: BodyType<CreateFrameworkBody> },
+  TContext
+> => {
+  return useMutation(getUpdateFrameworkMutationOptions(options));
+};
+
+/**
  * @summary Delete a custom framework (built-in templates cannot be deleted)
  */
 export const getDeleteFrameworkUrl = (id: string) => {

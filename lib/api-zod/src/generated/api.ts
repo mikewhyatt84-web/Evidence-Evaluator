@@ -51,6 +51,41 @@ export const CreateFrameworkBody = zod.object({
 });
 
 /**
+ * @summary Update a custom framework (built-in templates cannot be edited)
+ */
+export const UpdateFrameworkParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const UpdateFrameworkBody = zod.object({
+  name: zod.string().min(1),
+  description: zod.string(),
+  criteria: zod
+    .array(
+      zod.object({
+        name: zod.string(),
+        descriptor: zod.string().describe("What strong evidence looks like"),
+        weight: zod.number(),
+      }),
+    )
+    .min(1),
+});
+
+export const UpdateFrameworkResponse = zod.object({
+  id: zod.string(),
+  name: zod.string(),
+  description: zod.string(),
+  isCustom: zod.boolean(),
+  criteria: zod.array(
+    zod.object({
+      name: zod.string(),
+      descriptor: zod.string().describe("What strong evidence looks like"),
+      weight: zod.number(),
+    }),
+  ),
+});
+
+/**
  * @summary Delete a custom framework (built-in templates cannot be deleted)
  */
 export const DeleteFrameworkParams = zod.object({
