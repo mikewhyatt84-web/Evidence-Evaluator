@@ -25,3 +25,13 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - `pnpm --filter @workspace/api-server run dev` — run API server locally
 
 See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
+
+## Assessor App
+
+- Web app at `/` (artifact `assessor`); API at `/api` (artifact `api-server`).
+- **Auth**: Clerk Auth (Replit-managed) with Google sign-in + email/password. Routes:
+  - `/` — public landing (signed-out) / redirects to `/dashboard` (signed-in)
+  - `/sign-in/*?` and `/sign-up/*?` — Clerk-rendered, branded with shadcn theme
+  - `/dashboard`, `/frameworks`, `/assessments/*` — auth-gated
+- **Roles**: `users` table tracks `is_admin`. The first user to sign in is auto-promoted to admin; additional admins can be added via the `ADMIN_EMAILS` env var (comma-separated). API exposes `GET /api/me`.
+- **Ownership**: `assessments.owner_id` (text, nullable for legacy rows). `requireAuth` middleware on all assessment + framework routes; non-admin users only see/modify their own assessments. Admins see everything and are the only ones who can create/edit/delete custom frameworks.

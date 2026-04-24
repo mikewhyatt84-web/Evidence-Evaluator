@@ -1,4 +1,4 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Request } from "express";
 import { db, assessmentsTable, criteriaTable } from "@workspace/db";
 import { and, asc, desc, eq, ilike, or } from "drizzle-orm";
 import {
@@ -16,8 +16,11 @@ import {
 } from "@workspace/api-zod";
 import { newId } from "../lib/ids";
 import { findFramework } from "../lib/frameworks";
+import { requireAuth } from "../middlewares/auth";
 
 const router: IRouter = Router();
+
+router.use(requireAuth);
 
 const GRADE_SCORE: Record<string, number> = {
   outstanding: 4,
@@ -25,6 +28,23 @@ const GRADE_SCORE: Record<string, number> = {
   requires_improvement: 2,
   inadequate: 1,
 };
+
+function ownerScope(req: Request) {
+  if (req.isAdmin) return undefined;
+  return eq(assessmentsTable.ownerId, req.userId!);
+}
+
+async function getAssessmentIfAllowed(req: Request, id: string) {
+  const [a] = await db
+    .select()
+    .from(assessmentsTable)
+    .where(eq(assessmentsTable.id, id));
+  if (!a) return { assessment: null as typeof assessmentsTable.$inferSelect | null, allowed: false };
+  if (!req.isAdmin && a.ownerId !== req.userId) {
+    return { assessment: a, allowed: false };
+  }
+  return { assessment: a, allowed: true };
+}
 
 function serializeAssessment(
   a: typeof assessmentsTable.$inferSelect,
@@ -62,9 +82,15 @@ function serializeAssessment(
   };
 }
 
-router.get("/assessments/stats", async (_req, res) => {
-  const all = await db.select().from(assessmentsTable);
-  const allCriteria = await db.select().from(criteriaTable);
+router.get("/assessments/stats", async (req, res) => {
+  const scope = ownerScope(req);
+  const all = scope
+    ? await db.select().from(assessmentsTable).where(scope)
+    : await db.select().from(assessmentsTable);
+  const ids = all.map((a) => a.id);
+  const allCriteria = ids.length
+    ? (await db.select().from(criteriaTable)).filter((c) => ids.includes(c.assessmentId))
+    : [];
 
   const draftCount = all.filter((a) => a.status === "draft").length;
   const completeCount = all.filter((a) => a.status === "complete").length;
@@ -109,12 +135,20 @@ router.get("/assessments/stats", async (_req, res) => {
   });
 });
 
-router.get("/assessments/activity", async (_req, res) => {
-  const rows = await db
-    .select()
-    .from(assessmentsTable)
-    .orderBy(desc(assessmentsTable.updatedAt))
-    .limit(15);
+router.get("/assessments/activity", async (req, res) => {
+  const scope = ownerScope(req);
+  const rows = scope
+    ? await db
+        .select()
+        .from(assessmentsTable)
+        .where(scope)
+        .orderBy(desc(assessmentsTable.updatedAt))
+        .limit(15)
+    : await db
+        .select()
+        .from(assessmentsTable)
+        .orderBy(desc(assessmentsTable.updatedAt))
+        .limit(15);
 
   const items = rows.map((a) => {
     const action: "created" | "updated" | "completed" =
@@ -144,6 +178,8 @@ router.get("/assessments", async (req, res) => {
   }
   const { status, search } = parsed.data;
   const filters = [] as ReturnType<typeof eq>[];
+  const scope = ownerScope(req);
+  if (scope) filters.push(scope);
   if (status) filters.push(eq(assessmentsTable.status, status));
   if (search) {
     const like = `%${search}%`;
@@ -161,7 +197,10 @@ router.get("/assessments", async (req, res) => {
     ? await db.select().from(assessmentsTable).where(where).orderBy(desc(assessmentsTable.updatedAt))
     : await db.select().from(assessmentsTable).orderBy(desc(assessmentsTable.updatedAt));
 
-  const allCriteria = await db.select().from(criteriaTable);
+  const ids = rows.map((r) => r.id);
+  const allCriteria = ids.length
+    ? (await db.select().from(criteriaTable)).filter((c) => ids.includes(c.assessmentId))
+    : [];
   const criteriaByAssessment = new Map<string, typeof allCriteria>();
   for (const c of allCriteria) {
     const arr = criteriaByAssessment.get(c.assessmentId) ?? [];
@@ -210,6 +249,7 @@ router.post("/assessments", async (req, res) => {
     .insert(assessmentsTable)
     .values({
       id,
+      ownerId: req.userId!,
       subjectName: body.subjectName,
       subjectRole: body.subjectRole ?? "",
       evaluatorName: body.evaluatorName,
@@ -251,21 +291,21 @@ router.get("/assessments/:id", async (req, res) => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const id = parsed.data.id;
-  const [a] = await db
-    .select()
-    .from(assessmentsTable)
-    .where(eq(assessmentsTable.id, id));
-  if (!a) {
+  const { assessment, allowed } = await getAssessmentIfAllowed(req, parsed.data.id);
+  if (!assessment) {
     res.status(404).json({ error: "Not found" });
+    return;
+  }
+  if (!allowed) {
+    res.status(403).json({ error: "Forbidden" });
     return;
   }
   const cs = await db
     .select()
     .from(criteriaTable)
-    .where(eq(criteriaTable.assessmentId, id))
+    .where(eq(criteriaTable.assessmentId, assessment.id))
     .orderBy(asc(criteriaTable.order));
-  res.json(serializeAssessment(a, cs));
+  res.json(serializeAssessment(assessment, cs));
 });
 
 router.patch("/assessments/:id", async (req, res) => {
@@ -281,6 +321,16 @@ router.patch("/assessments/:id", async (req, res) => {
   }
   const id = params.data.id;
   const data = body.data;
+
+  const { assessment, allowed } = await getAssessmentIfAllowed(req, id);
+  if (!assessment) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+  if (!allowed) {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
 
   const update: Record<string, unknown> = { updatedAt: new Date() };
   if (data.subjectName !== undefined) update.subjectName = data.subjectName;
@@ -320,6 +370,15 @@ router.delete("/assessments/:id", async (req, res) => {
     res.status(400).json({ error: params.error.message });
     return;
   }
+  const { assessment, allowed } = await getAssessmentIfAllowed(req, params.data.id);
+  if (!assessment) {
+    res.status(204).end();
+    return;
+  }
+  if (!allowed) {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
   await db.delete(assessmentsTable).where(eq(assessmentsTable.id, params.data.id));
   res.status(204).end();
 });
@@ -336,6 +395,15 @@ router.post("/assessments/:id/criteria", async (req, res) => {
     return;
   }
   const assessmentId = params.data.id;
+  const { assessment, allowed } = await getAssessmentIfAllowed(req, assessmentId);
+  if (!assessment) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+  if (!allowed) {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
   const existing = await db
     .select()
     .from(criteriaTable)
@@ -386,6 +454,20 @@ router.patch("/criteria/:criterionId", async (req, res) => {
     res.status(400).json({ error: body.error.message });
     return;
   }
+  const [existingCrit] = await db
+    .select()
+    .from(criteriaTable)
+    .where(eq(criteriaTable.id, params.data.criterionId));
+  if (!existingCrit) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+  const { allowed } = await getAssessmentIfAllowed(req, existingCrit.assessmentId);
+  if (!allowed) {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+
   const update: Record<string, unknown> = {};
   if (body.data.name !== undefined) update.name = body.data.name;
   if (body.data.descriptor !== undefined) update.descriptor = body.data.descriptor;
@@ -432,6 +514,11 @@ router.delete("/criteria/:criterionId", async (req, res) => {
     .from(criteriaTable)
     .where(eq(criteriaTable.id, params.data.criterionId));
   if (existing) {
+    const { allowed } = await getAssessmentIfAllowed(req, existing.assessmentId);
+    if (!allowed) {
+      res.status(403).json({ error: "Forbidden" });
+      return;
+    }
     await db.delete(criteriaTable).where(eq(criteriaTable.id, params.data.criterionId));
     await db
       .update(assessmentsTable)

@@ -4,15 +4,18 @@ import { eq } from "drizzle-orm";
 import { CreateFrameworkBody } from "@workspace/api-zod";
 import { listAllFrameworks, FRAMEWORKS } from "../lib/frameworks";
 import { newId } from "../lib/ids";
+import { requireAuth, requireAdmin } from "../middlewares/auth";
 
 const router: IRouter = Router();
+
+router.use(requireAuth);
 
 router.get("/frameworks", async (_req, res) => {
   const all = await listAllFrameworks();
   res.json(all);
 });
 
-router.post("/frameworks", async (req, res) => {
+router.post("/frameworks", requireAdmin, async (req, res) => {
   const parsed = CreateFrameworkBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "invalid_body", details: parsed.error.flatten() });
@@ -46,8 +49,8 @@ router.post("/frameworks", async (req, res) => {
   });
 });
 
-router.put("/frameworks/:id", async (req, res) => {
-  const { id } = req.params;
+router.put("/frameworks/:id", requireAdmin, async (req, res) => {
+  const id = String(req.params.id);
   if (FRAMEWORKS.some((f) => f.id === id)) {
     res.status(400).json({ error: "cannot_edit_builtin" });
     return;
@@ -97,8 +100,8 @@ router.put("/frameworks/:id", async (req, res) => {
   });
 });
 
-router.delete("/frameworks/:id", async (req, res) => {
-  const { id } = req.params;
+router.delete("/frameworks/:id", requireAdmin, async (req, res) => {
+  const id = String(req.params.id);
   if (FRAMEWORKS.some((f) => f.id === id)) {
     res.status(400).json({ error: "cannot_delete_builtin" });
     return;
