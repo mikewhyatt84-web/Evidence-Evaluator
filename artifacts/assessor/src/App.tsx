@@ -25,6 +25,7 @@ import CreateAssessment from "@/pages/create-assessment";
 import AssessmentEditor from "@/pages/assessment-editor";
 import AssessmentReport from "@/pages/assessment-report";
 import FrameworksPage from "@/pages/frameworks";
+import AdminUsersPage from "@/pages/admin-users";
 
 const queryClient = new QueryClient();
 
@@ -201,6 +202,11 @@ function ClerkProviderWithRoutes() {
             <Route path="/frameworks">
               <AuthGate>
                 <FrameworksPage />
+              </AuthGate>
+            </Route>
+            <Route path="/admin/users">
+              <AuthGate>
+                <AdminUsersPage />
               </AuthGate>
             </Route>
             <Route path="/assessments/new">

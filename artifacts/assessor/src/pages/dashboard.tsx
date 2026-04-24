@@ -28,6 +28,7 @@ import {
   ClipboardList,
   LogOut,
   ShieldCheck,
+  Users as UsersIcon,
   User as UserIcon
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -143,6 +144,14 @@ export default function Dashboard() {
             )}
           </div>
           <div className="flex items-center gap-2">
+            {isAdmin && (
+              <Link href="/admin/users">
+                <Button variant="ghost" className="font-medium gap-2">
+                  <UsersIcon className="w-4 h-4" />
+                  Users
+                </Button>
+              </Link>
+            )}
             <Link href="/frameworks">
               <Button variant="ghost" className="font-medium">
                 Frameworks
