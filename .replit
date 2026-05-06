@@ -39,3 +39,6 @@ externalPort = 3000
 
 [userenv.shared]
 VITE_CLERK_PUBLISHABLE_KEY = "pk_test_c291bmQtbWFrby0yOS5jbGVyay5hY2NvdW50cy5kZXYk"
+SMTP_HOST = "smtp.office365.com"
+SMTP_PORT = "587"
+SMTP_SECURE = "false"
