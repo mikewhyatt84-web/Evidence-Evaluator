@@ -46,6 +46,25 @@ async function getAssessmentIfAllowed(req: Request, id: string) {
   return { assessment: a, allowed: true };
 }
 
+function parseGradingLevels(raw: string): string[] {
+  try { return JSON.parse(raw) as string[]; } catch { return []; }
+}
+
+function serializeCriterion(c: typeof criteriaTable.$inferSelect) {
+  return {
+    id: c.id,
+    assessmentId: c.assessmentId,
+    name: c.name,
+    skill: c.skill,
+    descriptor: c.descriptor,
+    evidence: c.evidence,
+    grade: c.grade,
+    feedback: c.feedback,
+    weight: c.weight,
+    order: c.order,
+  };
+}
+
 function serializeAssessment(
   a: typeof assessmentsTable.$inferSelect,
   criteria: (typeof criteriaTable.$inferSelect)[],
@@ -63,6 +82,7 @@ function serializeAssessment(
     course: a.course,
     province: a.province,
     overallGrade: a.overallGrade,
+    gradingLevels: parseGradingLevels(a.gradingLevels),
     strengths: a.strengths,
     areasForImprovement: a.areasForImprovement,
     overallFeedback: a.overallFeedback,
@@ -72,6 +92,7 @@ function serializeAssessment(
         id: c.id,
         assessmentId: c.assessmentId,
         name: c.name,
+        skill: c.skill,
         descriptor: c.descriptor,
         evidence: c.evidence,
         grade: c.grade,
@@ -261,6 +282,7 @@ router.post("/assessments", async (req, res) => {
       date,
       course: body.course ?? "",
       province: body.province ?? "",
+      gradingLevels: JSON.stringify(fw.gradingLevels ?? []),
     })
     .returning();
 
@@ -268,6 +290,7 @@ router.post("/assessments", async (req, res) => {
     id: newId(),
     assessmentId: id,
     name: c.name,
+    skill: c.skill ?? "",
     descriptor: c.descriptor,
     evidence: "",
     grade: null as string | null,
@@ -420,6 +443,7 @@ router.post("/assessments/:id/criteria", async (req, res) => {
       id: newId(),
       assessmentId,
       name: body.data.name,
+      skill: body.data.skill ?? "",
       descriptor: body.data.descriptor ?? "",
       evidence: "",
       grade: null,
@@ -434,17 +458,7 @@ router.post("/assessments/:id/criteria", async (req, res) => {
     .set({ updatedAt: new Date() })
     .where(eq(assessmentsTable.id, assessmentId));
 
-  res.status(201).json({
-    id: created.id,
-    assessmentId: created.assessmentId,
-    name: created.name,
-    descriptor: created.descriptor,
-    evidence: created.evidence,
-    grade: created.grade,
-    feedback: created.feedback,
-    weight: created.weight,
-    order: created.order,
-  });
+  res.status(201).json(serializeCriterion(created));
 });
 
 router.patch("/criteria/:criterionId", async (req, res) => {
@@ -494,17 +508,7 @@ router.patch("/criteria/:criterionId", async (req, res) => {
     .set({ updatedAt: new Date() })
     .where(eq(assessmentsTable.id, updated.assessmentId));
 
-  res.json({
-    id: updated.id,
-    assessmentId: updated.assessmentId,
-    name: updated.name,
-    descriptor: updated.descriptor,
-    evidence: updated.evidence,
-    grade: updated.grade,
-    feedback: updated.feedback,
-    weight: updated.weight,
-    order: updated.order,
-  });
+  res.json(serializeCriterion(updated));
 });
 
 router.delete("/criteria/:criterionId", async (req, res) => {

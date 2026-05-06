@@ -28,6 +28,8 @@ export interface Assessment {
   strengths: string;
   areasForImprovement: string;
   overallFeedback: string;
+  /** Custom grading scale levels copied from the framework */
+  gradingLevels?: string[];
   criteria: Criterion[];
   createdAt: Date;
   updatedAt: Date;

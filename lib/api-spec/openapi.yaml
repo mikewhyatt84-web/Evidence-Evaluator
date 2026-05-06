@@ -319,6 +319,11 @@ components:
         role:
           type: string
           description: Role category for this framework
+        gradingLevels:
+          type: array
+          items:
+            type: string
+          description: Custom grading scale levels (empty = use built-in grades)
         isCustom:
           type: boolean
         criteria:
@@ -353,6 +358,11 @@ components:
         role:
           type: string
           description: Role category for this framework
+        gradingLevels:
+          type: array
+          items:
+            type: string
+          description: Custom grading scale levels
         criteria:
           type: array
           minItems: 1
@@ -369,6 +379,9 @@ components:
           type: string
         name:
           type: string
+        skill:
+          type: string
+          description: Skill section this criterion belongs to
         descriptor:
           type: string
         evidence:
@@ -376,8 +389,9 @@ components:
           description: Observations and evidence captured by the evaluator
         grade:
           oneOf:
-            - $ref: "#/components/schemas/GradeLevel"
+            - type: string
             - type: "null"
+          description: Selected grade level (GradeLevel enum value or custom text)
         feedback:
           type: string
         weight:
@@ -454,6 +468,11 @@ components:
           type: string
         overallFeedback:
           type: string
+        gradingLevels:
+          type: array
+          items:
+            type: string
+          description: Custom grading scale levels copied from the framework
         criteria:
           type: array
           items:
@@ -522,6 +541,8 @@ components:
       properties:
         name:
           type: string
+        skill:
+          type: string
         descriptor:
           type: string
         weight:
@@ -538,8 +559,9 @@ components:
           type: string
         grade:
           oneOf:
-            - $ref: "#/components/schemas/GradeLevel"
+            - type: string
             - type: "null"
+          description: Grade value — GradeLevel enum string or custom text from grading scale
         feedback:
           type: string
         weight:

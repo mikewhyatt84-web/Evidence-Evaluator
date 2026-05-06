@@ -5,13 +5,13 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { GradeLevel } from "./gradeLevel";
 
 export interface UpdateCriterionBody {
   name?: string;
   descriptor?: string;
   evidence?: string;
-  grade?: GradeLevel | null;
+  /** Grade value — GradeLevel enum string or custom text from grading scale */
+  grade?: string | null;
   feedback?: string;
   weight?: number;
 }

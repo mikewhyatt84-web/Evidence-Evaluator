@@ -21,7 +21,7 @@ router.post("/frameworks", requireAdmin, async (req, res) => {
     res.status(400).json({ error: "invalid_body", details: parsed.error.flatten() });
     return;
   }
-  const { name, description, role, criteria } = parsed.data;
+  const { name, description, role, gradingLevels, criteria } = parsed.data;
   const id = newId();
   await db.transaction(async (tx) => {
     await tx.insert(customFrameworksTable).values({
@@ -29,6 +29,7 @@ router.post("/frameworks", requireAdmin, async (req, res) => {
       name,
       description: description ?? "",
       role: role ?? "",
+      gradingLevels: JSON.stringify(gradingLevels ?? []),
     });
     await tx.insert(customFrameworkCriteriaTable).values(
       criteria.map((c, i) => ({
@@ -42,11 +43,13 @@ router.post("/frameworks", requireAdmin, async (req, res) => {
       })),
     );
   });
+  const levels = gradingLevels ?? [];
   res.status(201).json({
     id,
     name,
     description: description ?? "",
     role: role ?? "",
+    gradingLevels: levels,
     isCustom: true,
     criteria: criteria.map((c) => ({
       name: c.name,
@@ -75,11 +78,12 @@ router.put("/frameworks/:id", requireAdmin, async (req, res) => {
     res.status(404).json({ error: "not_found" });
     return;
   }
-  const { name, description, role, criteria } = parsed.data;
+  const { name, description, role, gradingLevels, criteria } = parsed.data;
+  const levels = gradingLevels ?? [];
   await db.transaction(async (tx) => {
     await tx
       .update(customFrameworksTable)
-      .set({ name, description: description ?? "", role: role ?? "" })
+      .set({ name, description: description ?? "", role: role ?? "", gradingLevels: JSON.stringify(levels) })
       .where(eq(customFrameworksTable.id, id));
     await tx
       .delete(customFrameworkCriteriaTable)
@@ -101,6 +105,7 @@ router.put("/frameworks/:id", requireAdmin, async (req, res) => {
     name,
     description: description ?? "",
     role: role ?? "",
+    gradingLevels: levels,
     isCustom: true,
     criteria: criteria.map((c) => ({
       name: c.name,

@@ -45,6 +45,8 @@ export interface Framework {
   description: string;
   /** Role category for this framework */
   role?: string;
+  /** Custom grading scale levels (empty = use built-in grades) */
+  gradingLevels?: string[];
   isCustom: boolean;
   criteria: FrameworkCriterion[];
 }
@@ -55,6 +57,8 @@ export interface CreateFrameworkBody {
   description: string;
   /** Role category for this framework */
   role?: string;
+  /** Custom grading scale levels */
+  gradingLevels?: string[];
   /** @minItems 1 */
   criteria: FrameworkCriterion[];
 }
@@ -63,10 +67,13 @@ export interface Criterion {
   id: string;
   assessmentId: string;
   name: string;
+  /** Skill section this criterion belongs to */
+  skill?: string;
   descriptor: string;
   /** Observations and evidence captured by the evaluator */
   evidence: string;
-  grade?: GradeLevel | null;
+  /** Selected grade level (GradeLevel enum value or custom text) */
+  grade?: string | null;
   feedback: string;
   weight: number;
   order: number;
@@ -105,6 +112,8 @@ export interface Assessment {
   strengths: string;
   areasForImprovement: string;
   overallFeedback: string;
+  /** Custom grading scale levels copied from the framework */
+  gradingLevels?: string[];
   criteria: Criterion[];
   createdAt: string;
   updatedAt: string;
@@ -138,6 +147,7 @@ export interface UpdateAssessmentBody {
 
 export interface AddCriterionBody {
   name: string;
+  skill?: string;
   descriptor: string;
   weight: number;
 }
@@ -146,7 +156,8 @@ export interface UpdateCriterionBody {
   name?: string;
   descriptor?: string;
   evidence?: string;
-  grade?: GradeLevel | null;
+  /** Grade value — GradeLevel enum string or custom text from grading scale */
+  grade?: string | null;
   feedback?: string;
   weight?: number;
 }

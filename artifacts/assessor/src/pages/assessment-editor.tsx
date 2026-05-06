@@ -46,6 +46,15 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+/* ---- Grade configs for built-in framework ---- */
 
 const CRITERION_GRADE_CONFIG: Record<GradeLevel, { label: string; active: string; hover: string }> = {
   outstanding: { label: "Outstanding", active: "bg-emerald-100 text-emerald-800 border-emerald-500", hover: "hover:bg-emerald-50 hover:border-emerald-200" },
@@ -64,14 +73,14 @@ const OVERALL_GRADE_CONFIG: Partial<Record<GradeLevel, { label: string; active: 
 
 const OVERALL_GRADE_ORDER: GradeLevel[] = ["outstanding", "good", "requires_improvement", "inadequate"] as GradeLevel[];
 
-function GradePill({ 
-  value, 
-  current, 
+function GradePill({
+  value,
+  current,
   onClick,
   config = CRITERION_GRADE_CONFIG,
-}: { 
-  value: GradeLevel; 
-  current?: GradeLevel | null; 
+}: {
+  value: GradeLevel;
+  current?: string | null;
   onClick: (val: GradeLevel) => void;
   config?: Partial<Record<GradeLevel, { label: string; active: string; hover: string }>>;
 }) {
@@ -85,39 +94,67 @@ function GradePill({
       type="button"
       onClick={() => onClick(value)}
       className={`px-4 py-2 text-sm font-medium rounded-full border transition-all duration-200
-        ${isActive ? active : `bg-white text-muted-foreground border-border ${hover}`}
-      `}
+        ${isActive ? `${active} border-2` : `bg-background border-border text-foreground ${hover}`}`}
     >
       {label}
     </button>
   );
 }
 
-function CriterionEditor({ 
-  criterion, 
+/* ---- Custom grade dropdown (for custom grading scale) ---- */
+function GradeDropdown({
+  gradingLevels,
+  value,
+  onChange,
+}: {
+  gradingLevels: string[];
+  value: string | null;
+  onChange: (val: string | null) => void;
+}) {
+  return (
+    <Select
+      value={value ?? ""}
+      onValueChange={(v) => onChange(v === "" ? null : v)}
+    >
+      <SelectTrigger className="w-56">
+        <SelectValue placeholder="Select level…" />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="">— Not rated —</SelectItem>
+        {gradingLevels.map((l) => (
+          <SelectItem key={l} value={l}>{l}</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/* ---- Criterion editor card ---- */
+function CriterionEditor({
+  criterion,
   assessmentId,
-  onDelete
-}: { 
-  criterion: Criterion; 
+  gradingLevels,
+  onDelete,
+}: {
+  criterion: Criterion;
   assessmentId: string;
+  gradingLevels: string[];
   onDelete: (id: string) => void;
 }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(true);
-  
-  // Local state for debounced saves
+
   const [evidence, setEvidence] = useState(criterion.evidence || "");
   const [feedback, setFeedback] = useState(criterion.feedback || "");
-  const [grade, setGrade] = useState<GradeLevel | null>(criterion.grade || null);
+  const [grade, setGrade] = useState<string | null>(criterion.grade || null);
   const [isSaving, setIsSaving] = useState(false);
+
+  const useCustomScale = gradingLevels.length > 0;
 
   const updateCriterion = useUpdateCriterion({
     mutation: {
-      onSuccess: () => {
-        setIsSaving(false);
-        // We don't invalidate completely to avoid stealing focus, but we can update the cache
-      },
+      onSuccess: () => { setIsSaving(false); },
       onError: () => {
         setIsSaving(false);
         toast({ title: "Failed to save", variant: "destructive" });
@@ -130,13 +167,9 @@ function CriterionEditor({
 
   const handleSave = useCallback((data: Partial<Criterion>) => {
     setIsSaving(true);
-    saveRef.current({
-      criterionId: criterion.id,
-      data
-    });
+    saveRef.current({ criterionId: criterion.id, data });
   }, [criterion.id]);
 
-  // Sync from props if they change externally
   useEffect(() => {
     setEvidence(criterion.evidence || "");
     setFeedback(criterion.feedback || "");
@@ -149,11 +182,22 @@ function CriterionEditor({
     handleSave({ grade: val });
   };
 
+  const handleCustomGradeChange = (val: string | null) => {
+    setGrade(val);
+    handleSave({ grade: val });
+  };
+
   const handleBlur = () => {
     if (evidence !== criterion.evidence || feedback !== criterion.feedback) {
       handleSave({ evidence, feedback });
     }
   };
+
+  const displayGrade = grade
+    ? useCustomScale
+      ? grade
+      : grade.replace(/_/g, " ")
+    : null;
 
   return (
     <Collapsible
@@ -165,35 +209,65 @@ function CriterionEditor({
         <CollapsibleTrigger className="flex flex-1 items-center gap-4 hover:opacity-80 transition-opacity text-left">
           <div className="flex-1">
             <h3 className="font-serif font-bold text-foreground text-lg">{criterion.name}</h3>
-            <p className="text-sm text-muted-foreground mt-1 line-clamp-1">{criterion.descriptor}</p>
+            {criterion.descriptor && criterion.descriptor !== criterion.name && (
+              <p className="text-sm text-muted-foreground mt-1 line-clamp-1">{criterion.descriptor}</p>
+            )}
           </div>
           <div className="flex items-center gap-4">
-            {grade && (
-              <Badge variant="outline" className="shrink-0">{grade.replace('_', ' ')}</Badge>
+            {displayGrade && (
+              <Badge variant="outline" className="shrink-0">{displayGrade}</Badge>
             )}
             {isSaving && <Save className="w-4 h-4 text-muted-foreground animate-pulse" />}
-            <ChevronDown className={`w-5 h-5 text-muted-foreground transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+            <ChevronDown className={`w-5 h-5 text-muted-foreground transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
           </div>
         </CollapsibleTrigger>
         <div className="ml-4 pl-4 border-l border-border">
-          <Button variant="ghost" size="icon" onClick={() => onDelete(criterion.id)} className="text-muted-foreground hover:text-destructive">
+          <Button variant="ghost" size="icon" onClick={() => onDelete(criterion.id)}
+            className="text-muted-foreground hover:text-destructive">
             <Trash2 className="w-4 h-4" />
           </Button>
         </div>
       </div>
-      
+
       <CollapsibleContent className="p-6 pt-4 space-y-6">
-        <div className="bg-blue-50/50 text-blue-900 p-4 rounded-lg border border-blue-100 flex gap-3 text-sm">
-          <Info className="w-5 h-5 shrink-0 text-blue-500 mt-0.5" />
-          <div>
-            <p className="font-medium mb-1">Descriptor</p>
-            <p>{criterion.descriptor}</p>
+        {/* Descriptor info box (only when there's a separate descriptor) */}
+        {criterion.descriptor && criterion.descriptor !== criterion.name && (
+          <div className="bg-blue-50/50 text-blue-900 p-4 rounded-lg border border-blue-100 flex gap-3 text-sm">
+            <Info className="w-5 h-5 shrink-0 text-blue-500 mt-0.5" />
+            <div>
+              <p className="font-medium mb-1">Descriptor</p>
+              <p>{criterion.descriptor}</p>
+            </div>
           </div>
+        )}
+
+        {/* Grade */}
+        <div className="space-y-3">
+          <Label className="text-base font-serif">Grade</Label>
+          {useCustomScale ? (
+            <GradeDropdown
+              gradingLevels={gradingLevels}
+              value={grade}
+              onChange={handleCustomGradeChange}
+            />
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {(Object.values(GradeLevel) as GradeLevel[]).map((val) => (
+                <GradePill
+                  key={val}
+                  value={val}
+                  current={grade}
+                  onClick={handleGradeChange}
+                />
+              ))}
+            </div>
+          )}
         </div>
 
+        {/* Evidence */}
         <div className="space-y-3">
           <Label className="text-base font-serif">Evidence Captured</Label>
-          <Textarea 
+          <Textarea
             placeholder="Record specific observations, quotes, and facts..."
             className="min-h-[120px] resize-y bg-muted/10 font-sans text-base leading-relaxed p-4"
             value={evidence}
@@ -202,23 +276,10 @@ function CriterionEditor({
           />
         </div>
 
-        <div className="space-y-3">
-          <Label className="text-base font-serif">Grade</Label>
-          <div className="flex flex-wrap gap-2">
-            {(Object.values(GradeLevel) as GradeLevel[]).map((val) => (
-              <GradePill 
-                key={val} 
-                value={val} 
-                current={grade} 
-                onClick={handleGradeChange} 
-              />
-            ))}
-          </div>
-        </div>
-
+        {/* Feedback */}
         <div className="space-y-3">
           <Label className="text-base font-serif">Feedback / Next Steps</Label>
-          <Textarea 
+          <Textarea
             placeholder="Actionable feedback for the subject..."
             className="min-h-[100px] resize-y bg-muted/10 font-sans text-base leading-relaxed p-4"
             value={feedback}
@@ -231,6 +292,7 @@ function CriterionEditor({
   );
 }
 
+/* ---- Main page ---- */
 export default function AssessmentEditor() {
   const params = useParams();
   const id = params.id as string;
@@ -248,7 +310,7 @@ export default function AssessmentEditor() {
       }
     }
   });
-  
+
   const addCriterion = useAddCriterion({
     mutation: {
       onSuccess: () => {
@@ -275,7 +337,7 @@ export default function AssessmentEditor() {
   useEffect(() => {
     if (assessment && initRef.current !== assessment.id) {
       initRef.current = assessment.id;
-      setOverallGrade(assessment.overallGrade || null);
+      setOverallGrade((assessment.overallGrade as GradeLevel) || null);
       setStrengths(assessment.strengths || "");
       setAreasForImprovement(assessment.areasForImprovement || "");
       setOverallFeedback(assessment.overallFeedback || "");
@@ -292,10 +354,7 @@ export default function AssessmentEditor() {
       areasForImprovement !== assessment.areasForImprovement ||
       overallFeedback !== assessment.overallFeedback
     ) {
-      saveOverallRef.current({
-        id,
-        data: { strengths, areasForImprovement, overallFeedback }
-      });
+      saveOverallRef.current({ id, data: { strengths, areasForImprovement, overallFeedback } });
     }
   };
 
@@ -307,11 +366,8 @@ export default function AssessmentEditor() {
 
   const toggleStatus = () => {
     if (!assessment) return;
-    const newStatus = assessment.status === 'draft' ? 'complete' : 'draft';
-    updateAssessment.mutate({
-      id,
-      data: { status: newStatus }
-    }, {
+    const newStatus = assessment.status === "draft" ? "complete" : "draft";
+    updateAssessment.mutate({ id, data: { status: newStatus } }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetAssessmentQueryKey(id) });
         toast({ title: `Assessment marked as ${newStatus}` });
@@ -321,14 +377,7 @@ export default function AssessmentEditor() {
 
   const handleAddCriterion = () => {
     if (!newCritName || !newCritDesc) return;
-    addCriterion.mutate({
-      id,
-      data: {
-        name: newCritName,
-        descriptor: newCritDesc,
-        weight: 1
-      }
-    });
+    addCriterion.mutate({ id, data: { name: newCritName, descriptor: newCritDesc, weight: 1 } });
   };
 
   const handleDeleteCriterion = (critId: string) => {
@@ -340,10 +389,25 @@ export default function AssessmentEditor() {
   if (isLoading) {
     return <div className="p-12"><Skeleton className="h-96 w-full max-w-4xl mx-auto" /></div>;
   }
-
   if (!assessment) {
     return <div className="p-12 text-center text-muted-foreground">Assessment not found.</div>;
   }
+
+  const gradingLevels: string[] = (assessment.gradingLevels as string[] | undefined) ?? [];
+  const useCustomScale = gradingLevels.length > 0;
+
+  // Group criteria by skill for display
+  const skillGroups: { skill: string; criteria: Criterion[] }[] = [];
+  const seenSkills = new Map<string, number>();
+  for (const c of assessment.criteria) {
+    const skill = (c as Criterion & { skill?: string }).skill ?? "";
+    if (!seenSkills.has(skill)) {
+      seenSkills.set(skill, skillGroups.length);
+      skillGroups.push({ skill, criteria: [] });
+    }
+    skillGroups[seenSkills.get(skill)!].criteria.push(c);
+  }
+  const hasSkillGrouping = useCustomScale && skillGroups.some((g) => g.skill);
 
   return (
     <div className="min-h-screen bg-background flex flex-col pb-24">
@@ -363,22 +427,18 @@ export default function AssessmentEditor() {
           </div>
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-2 mr-4">
-              <Switch 
-                checked={assessment.status === 'complete'} 
-                onCheckedChange={toggleStatus}
-              />
+              <Switch checked={assessment.status === "complete"} onCheckedChange={toggleStatus} />
               <Label className="text-sm font-medium cursor-pointer" onClick={toggleStatus}>
-                {assessment.status === 'complete' ? (
-                  <span className="flex items-center text-green-600"><CheckCircle2 className="w-4 h-4 mr-1"/> Complete</span>
+                {assessment.status === "complete" ? (
+                  <span className="flex items-center text-green-600"><CheckCircle2 className="w-4 h-4 mr-1" /> Complete</span>
                 ) : (
-                  <span className="flex items-center text-amber-600"><Clock className="w-4 h-4 mr-1"/> Draft</span>
+                  <span className="flex items-center text-amber-600"><Clock className="w-4 h-4 mr-1" /> Draft</span>
                 )}
               </Label>
             </div>
             <Link href={`/assessments/${assessment.id}/report`}>
               <Button variant="outline" className="gap-2">
-                <Printer className="w-4 h-4" />
-                Report
+                <Printer className="w-4 h-4" /> Report
               </Button>
             </Link>
           </div>
@@ -386,7 +446,6 @@ export default function AssessmentEditor() {
       </header>
 
       <main className="flex-1 container mx-auto max-w-4xl px-4 py-8 space-y-8">
-        
         {/* Metadata Banner */}
         <div className="bg-muted/20 rounded-xl p-6 border border-border/50 flex flex-wrap gap-x-12 gap-y-4 text-sm">
           <div>
@@ -405,49 +464,82 @@ export default function AssessmentEditor() {
             <p className="text-muted-foreground mb-1">Date</p>
             <p className="font-medium text-foreground">{format(new Date(assessment.date), "MMMM d, yyyy")}</p>
           </div>
+          {useCustomScale && (
+            <div>
+              <p className="text-muted-foreground mb-1">Grading Scale</p>
+              <p className="font-medium text-foreground">{gradingLevels.join(" › ")}</p>
+            </div>
+          )}
         </div>
 
-        {/* Criteria List */}
+        {/* Criteria */}
         <div className="space-y-4">
           <div className="flex items-center justify-between mb-2">
-            <h2 className="text-2xl font-serif font-bold text-foreground">Criteria</h2>
-            <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-              <DialogTrigger asChild>
-                <Button variant="ghost" size="sm" className="gap-2 text-primary hover:text-primary hover:bg-primary/10">
-                  <Plus className="w-4 h-4" /> Add Custom
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Add Custom Criterion</DialogTitle>
-                  <DialogDescription>Add a specific focus area for this assessment.</DialogDescription>
-                </DialogHeader>
-                <div className="space-y-4 py-4">
-                  <div className="space-y-2">
-                    <Label>Name</Label>
-                    <Input value={newCritName} onChange={e => setNewCritName(e.target.value)} placeholder="e.g. Student Engagement" />
+            <h2 className="text-2xl font-serif font-bold text-foreground">
+              {useCustomScale ? "Skills & Descriptors" : "Criteria"}
+            </h2>
+            {!useCustomScale && (
+              <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button variant="ghost" size="sm" className="gap-2 text-primary hover:text-primary hover:bg-primary/10">
+                    <Plus className="w-4 h-4" /> Add Custom
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Add Custom Criterion</DialogTitle>
+                    <DialogDescription>Add a specific focus area for this assessment.</DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4 py-4">
+                    <div className="space-y-2">
+                      <Label>Name</Label>
+                      <Input value={newCritName} onChange={e => setNewCritName(e.target.value)} placeholder="e.g. Student Engagement" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Descriptor</Label>
+                      <Textarea value={newCritDesc} onChange={e => setNewCritDesc(e.target.value)} placeholder="What does good look like?" />
+                    </div>
                   </div>
-                  <div className="space-y-2">
-                    <Label>Descriptor</Label>
-                    <Textarea value={newCritDesc} onChange={e => setNewCritDesc(e.target.value)} placeholder="What does good look like?" />
-                  </div>
-                </div>
-                <DialogFooter>
-                  <Button variant="outline" onClick={() => setIsAddDialogOpen(false)}>Cancel</Button>
-                  <Button onClick={handleAddCriterion} disabled={!newCritName || !newCritDesc || addCriterion.isPending}>Add</Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsAddDialogOpen(false)}>Cancel</Button>
+                    <Button onClick={handleAddCriterion} disabled={!newCritName || !newCritDesc || addCriterion.isPending}>Add</Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            )}
           </div>
-          
-          {assessment.criteria.map((criterion) => (
-            <CriterionEditor 
-              key={criterion.id} 
-              criterion={criterion} 
-              assessmentId={assessment.id}
-              onDelete={handleDeleteCriterion}
-            />
-          ))}
+
+          {hasSkillGrouping ? (
+            skillGroups.map((group) => (
+              <div key={group.skill} className="space-y-3">
+                {group.skill && (
+                  <div className="flex items-center gap-3">
+                    <h3 className="text-base font-semibold text-foreground">{group.skill}</h3>
+                    <div className="flex-1 h-px bg-border" />
+                  </div>
+                )}
+                {group.criteria.map((criterion) => (
+                  <CriterionEditor
+                    key={criterion.id}
+                    criterion={criterion}
+                    assessmentId={assessment.id}
+                    gradingLevels={gradingLevels}
+                    onDelete={handleDeleteCriterion}
+                  />
+                ))}
+              </div>
+            ))
+          ) : (
+            assessment.criteria.map((criterion) => (
+              <CriterionEditor
+                key={criterion.id}
+                criterion={criterion}
+                assessmentId={assessment.id}
+                gradingLevels={gradingLevels}
+                onDelete={handleDeleteCriterion}
+              />
+            ))
+          )}
         </div>
 
         {/* Overall Section */}
@@ -460,10 +552,10 @@ export default function AssessmentEditor() {
               <Label className="text-base font-serif">Overall Grade</Label>
               <div className="flex flex-wrap gap-2">
                 {OVERALL_GRADE_ORDER.map((val) => (
-                  <GradePill 
-                    key={val} 
-                    value={val} 
-                    current={overallGrade} 
+                  <GradePill
+                    key={val}
+                    value={val}
+                    current={overallGrade}
                     onClick={handleOverallGradeChange}
                     config={OVERALL_GRADE_CONFIG}
                   />
@@ -474,7 +566,7 @@ export default function AssessmentEditor() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-3">
                 <Label className="text-base font-semibold text-green-700">Key Strengths</Label>
-                <Textarea 
+                <Textarea
                   placeholder="Summarize the main positive observations..."
                   className="min-h-[150px] resize-y bg-green-50/30 border-green-100 p-4"
                   value={strengths}
@@ -484,7 +576,7 @@ export default function AssessmentEditor() {
               </div>
               <div className="space-y-3">
                 <Label className="text-base font-serif text-amber-700">Areas for Improvement</Label>
-                <Textarea 
+                <Textarea
                   placeholder="Identify clear, actionable areas to develop..."
                   className="min-h-[150px] resize-y bg-amber-50/30 border-amber-100 p-4"
                   value={areasForImprovement}
@@ -496,7 +588,7 @@ export default function AssessmentEditor() {
 
             <div className="space-y-3 border-t border-border pt-6">
               <Label className="text-base font-serif">Overall Feedback Summary</Label>
-              <Textarea 
+              <Textarea
                 placeholder="Final concluding remarks..."
                 className="min-h-[150px] resize-y bg-muted/10 p-4"
                 value={overallFeedback}
@@ -506,7 +598,6 @@ export default function AssessmentEditor() {
             </div>
           </div>
         </div>
-
       </main>
     </div>
   );

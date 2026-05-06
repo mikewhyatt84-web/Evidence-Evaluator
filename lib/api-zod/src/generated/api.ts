@@ -22,6 +22,10 @@ export const ListFrameworksResponseItem = zod.object({
   name: zod.string(),
   description: zod.string(),
   role: zod.string().optional().describe("Role category for this framework"),
+  gradingLevels: zod
+    .array(zod.string())
+    .optional()
+    .describe("Custom grading scale levels (empty = use built-in grades)"),
   isCustom: zod.boolean(),
   criteria: zod.array(
     zod.object({
@@ -45,6 +49,10 @@ export const CreateFrameworkBody = zod.object({
   name: zod.string().min(1),
   description: zod.string(),
   role: zod.string().optional().describe("Role category for this framework"),
+  gradingLevels: zod
+    .array(zod.string())
+    .optional()
+    .describe("Custom grading scale levels"),
   criteria: zod
     .array(
       zod.object({
@@ -71,6 +79,10 @@ export const UpdateFrameworkBody = zod.object({
   name: zod.string().min(1),
   description: zod.string(),
   role: zod.string().optional().describe("Role category for this framework"),
+  gradingLevels: zod
+    .array(zod.string())
+    .optional()
+    .describe("Custom grading scale levels"),
   criteria: zod
     .array(
       zod.object({
@@ -91,6 +103,10 @@ export const UpdateFrameworkResponse = zod.object({
   name: zod.string(),
   description: zod.string(),
   role: zod.string().optional().describe("Role category for this framework"),
+  gradingLevels: zod
+    .array(zod.string())
+    .optional()
+    .describe("Custom grading scale levels (empty = use built-in grades)"),
   isCustom: zod.boolean(),
   criteria: zod.array(
     zod.object({
@@ -265,29 +281,29 @@ export const GetAssessmentResponse = zod.object({
   strengths: zod.string(),
   areasForImprovement: zod.string(),
   overallFeedback: zod.string(),
+  gradingLevels: zod
+    .array(zod.string())
+    .optional()
+    .describe("Custom grading scale levels copied from the framework"),
   criteria: zod.array(
     zod.object({
       id: zod.string(),
       assessmentId: zod.string(),
       name: zod.string(),
+      skill: zod
+        .string()
+        .optional()
+        .describe("Skill section this criterion belongs to"),
       descriptor: zod.string(),
       evidence: zod
         .string()
         .describe("Observations and evidence captured by the evaluator"),
       grade: zod
-        .union([
-          zod
-            .enum([
-              "outstanding",
-              "good",
-              "requires_improvement",
-              "inadequate",
-              "not_assessed",
-            ])
-            .describe("Standard grade levels for criteria and overall"),
-          zod.null(),
-        ])
-        .optional(),
+        .union([zod.string(), zod.null()])
+        .optional()
+        .describe(
+          "Selected grade level (GradeLevel enum value or custom text)",
+        ),
       feedback: zod.string(),
       weight: zod.number(),
       order: zod.number(),
@@ -363,29 +379,29 @@ export const UpdateAssessmentResponse = zod.object({
   strengths: zod.string(),
   areasForImprovement: zod.string(),
   overallFeedback: zod.string(),
+  gradingLevels: zod
+    .array(zod.string())
+    .optional()
+    .describe("Custom grading scale levels copied from the framework"),
   criteria: zod.array(
     zod.object({
       id: zod.string(),
       assessmentId: zod.string(),
       name: zod.string(),
+      skill: zod
+        .string()
+        .optional()
+        .describe("Skill section this criterion belongs to"),
       descriptor: zod.string(),
       evidence: zod
         .string()
         .describe("Observations and evidence captured by the evaluator"),
       grade: zod
-        .union([
-          zod
-            .enum([
-              "outstanding",
-              "good",
-              "requires_improvement",
-              "inadequate",
-              "not_assessed",
-            ])
-            .describe("Standard grade levels for criteria and overall"),
-          zod.null(),
-        ])
-        .optional(),
+        .union([zod.string(), zod.null()])
+        .optional()
+        .describe(
+          "Selected grade level (GradeLevel enum value or custom text)",
+        ),
       feedback: zod.string(),
       weight: zod.number(),
       order: zod.number(),
@@ -411,6 +427,7 @@ export const AddCriterionParams = zod.object({
 
 export const AddCriterionBody = zod.object({
   name: zod.string(),
+  skill: zod.string().optional(),
   descriptor: zod.string(),
   weight: zod.number(),
 });
@@ -427,19 +444,11 @@ export const UpdateCriterionBody = zod.object({
   descriptor: zod.string().optional(),
   evidence: zod.string().optional(),
   grade: zod
-    .union([
-      zod
-        .enum([
-          "outstanding",
-          "good",
-          "requires_improvement",
-          "inadequate",
-          "not_assessed",
-        ])
-        .describe("Standard grade levels for criteria and overall"),
-      zod.null(),
-    ])
-    .optional(),
+    .union([zod.string(), zod.null()])
+    .optional()
+    .describe(
+      "Grade value — GradeLevel enum string or custom text from grading scale",
+    ),
   feedback: zod.string().optional(),
   weight: zod.number().optional(),
 });
@@ -448,24 +457,18 @@ export const UpdateCriterionResponse = zod.object({
   id: zod.string(),
   assessmentId: zod.string(),
   name: zod.string(),
+  skill: zod
+    .string()
+    .optional()
+    .describe("Skill section this criterion belongs to"),
   descriptor: zod.string(),
   evidence: zod
     .string()
     .describe("Observations and evidence captured by the evaluator"),
   grade: zod
-    .union([
-      zod
-        .enum([
-          "outstanding",
-          "good",
-          "requires_improvement",
-          "inadequate",
-          "not_assessed",
-        ])
-        .describe("Standard grade levels for criteria and overall"),
-      zod.null(),
-    ])
-    .optional(),
+    .union([zod.string(), zod.null()])
+    .optional()
+    .describe("Selected grade level (GradeLevel enum value or custom text)"),
   feedback: zod.string(),
   weight: zod.number(),
   order: zod.number(),

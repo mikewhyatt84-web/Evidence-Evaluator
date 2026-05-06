@@ -6,6 +6,7 @@ export const customFrameworksTable = pgTable("custom_frameworks", {
   name: text("name").notNull(),
   description: text("description").notNull().default(""),
   role: text("role").notNull().default(""),
+  gradingLevels: text("grading_levels").notNull().default("[]"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

@@ -15,6 +15,7 @@ export const assessmentsTable = pgTable("assessments", {
   course: text("course").notNull().default(""),
   province: text("province").notNull().default(""),
   overallGrade: varchar("overall_grade", { length: 32 }),
+  gradingLevels: text("grading_levels").notNull().default("[]"),
   strengths: text("strengths").notNull().default(""),
   areasForImprovement: text("areas_for_improvement").notNull().default(""),
   overallFeedback: text("overall_feedback").notNull().default(""),
@@ -28,6 +29,7 @@ export const criteriaTable = pgTable("criteria", {
     .notNull()
     .references(() => assessmentsTable.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
+  skill: text("skill").notNull().default(""),
   descriptor: text("descriptor").notNull().default(""),
   evidence: text("evidence").notNull().default(""),
   grade: varchar("grade", { length: 32 }),

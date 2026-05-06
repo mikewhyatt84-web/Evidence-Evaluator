@@ -4,22 +4,22 @@ import { ArrowLeft, Printer, CheckCircle2 } from "lucide-react";
 import { useGetAssessment } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { GradeLevel } from "@workspace/api-client-react";
 
-function ReportGradeBadge({ grade, large = false }: { grade?: GradeLevel | null, large?: boolean }) {
+const BUILT_IN_GRADE_MAP: Record<string, { label: string; color: string }> = {
+  outstanding: { label: "Highly Proficient", color: "text-emerald-700 bg-emerald-50 border border-emerald-200" },
+  good: { label: "Competent", color: "text-blue-700 bg-blue-50 border border-blue-200" },
+  requires_improvement: { label: "Developing", color: "text-amber-700 bg-amber-50 border border-amber-200" },
+  inadequate: { label: "No Evidence", color: "text-red-700 bg-red-50 border border-red-200" },
+  not_assessed: { label: "Not Assessed", color: "text-gray-700 bg-gray-50 border border-gray-200" },
+};
+
+function GradeBadge({ grade, large = false }: { grade?: string | null; large?: boolean }) {
   if (!grade) return <span className="text-gray-500 italic">Not Assigned</span>;
-  
-  const config = {
-    outstanding: { label: "Highly Proficient", color: "text-emerald-700 bg-emerald-50 border border-emerald-200" },
-    good: { label: "Competent", color: "text-blue-700 bg-blue-50 border border-blue-200" },
-    requires_improvement: { label: "Developing", color: "text-amber-700 bg-amber-50 border border-amber-200" },
-    inadequate: { label: "No Evidence", color: "text-red-700 bg-red-50 border border-red-200" },
-    not_assessed: { label: "Not Assessed", color: "text-gray-700 bg-gray-50 border border-gray-200" },
-  };
-
-  const { label, color } = config[grade] || config.not_assessed;
+  const entry = BUILT_IN_GRADE_MAP[grade];
+  const label = entry?.label ?? grade;
+  const color = entry?.color ?? "text-gray-700 bg-gray-50 border border-gray-200";
   return (
-    <span className={`inline-flex items-center font-medium rounded-full ${color} ${large ? 'px-4 py-1.5 text-base' : 'px-3 py-1 text-sm'}`}>
+    <span className={`inline-flex items-center font-medium rounded-full ${color} ${large ? "px-4 py-1.5 text-base" : "px-3 py-1 text-sm"}`}>
       {label}
     </span>
   );
@@ -33,68 +33,74 @@ export default function AssessmentReport() {
   if (isLoading) {
     return <div className="p-12"><Skeleton className="h-96 w-full max-w-4xl mx-auto" /></div>;
   }
-
   if (!assessment) {
     return <div className="p-12 text-center">Assessment not found.</div>;
   }
 
-  const handlePrint = () => {
-    window.print();
-  };
+  const gradingLevels: string[] = (assessment.gradingLevels as string[] | undefined) ?? [];
+  const useCustomScale = gradingLevels.length > 0;
+
+  // Group criteria by skill
+  const skillGroups: { skill: string; criteria: typeof assessment.criteria }[] = [];
+  const seenSkills = new Map<string, number>();
+  for (const c of assessment.criteria) {
+    const skill = (c as typeof c & { skill?: string }).skill ?? "";
+    if (!seenSkills.has(skill)) {
+      seenSkills.set(skill, skillGroups.length);
+      skillGroups.push({ skill, criteria: [] });
+    }
+    skillGroups[seenSkills.get(skill)!].criteria.push(c);
+  }
+  const hasSkillGrouping = useCustomScale && skillGroups.some((g) => g.skill);
 
   return (
-    <div className="min-h-screen bg-gray-100/50 print:bg-white">
-      {/* Non-print header */}
+    <div className="min-h-screen bg-gray-50">
+      {/* Screen-only toolbar */}
       <div className="print:hidden sticky top-0 z-10 bg-white border-b border-gray-200 shadow-sm">
-        <div className="container mx-auto max-w-4xl px-4 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Link href={`/assessments/${id}`}>
-              <Button variant="ghost" size="icon" className="text-gray-500 hover:text-gray-900">
-                <ArrowLeft className="w-5 h-5" />
-              </Button>
-            </Link>
-            <span className="font-serif font-medium text-gray-900">Back to Editor</span>
-          </div>
-          <div className="flex items-center gap-4">
-            {assessment.status === 'complete' && (
-              <span className="flex items-center text-sm font-medium text-green-600 bg-green-50 px-3 py-1 rounded-full border border-green-200">
-                <CheckCircle2 className="w-4 h-4 mr-1.5" />
-                Finalized
+        <div className="max-w-4xl mx-auto px-6 h-14 flex items-center justify-between">
+          <Link href={`/assessments/${assessment.id}`}>
+            <Button variant="ghost" size="sm" className="gap-2">
+              <ArrowLeft className="w-4 h-4" /> Back to Assessment
+            </Button>
+          </Link>
+          <div className="flex items-center gap-3">
+            {assessment.status === "complete" && (
+              <span className="flex items-center gap-1 text-sm text-green-600 font-medium">
+                <CheckCircle2 className="w-4 h-4" /> Complete
               </span>
             )}
-            <Button onClick={handlePrint} className="gap-2 shadow-sm">
-              <Printer className="w-4 h-4" />
-              Print Report
+            <Button onClick={() => window.print()} className="gap-2">
+              <Printer className="w-4 h-4" /> Print / Save PDF
             </Button>
           </div>
         </div>
       </div>
 
-      {/* Report Document */}
-      <main className="container mx-auto max-w-4xl px-4 py-12 print:p-0 print:py-0">
-        <div className="bg-white p-12 md:p-16 rounded-xl shadow-sm border border-gray-200 print:shadow-none print:border-none print:p-0 text-gray-900">
-          
-          {/* Document Header */}
-          <div className="border-b-2 border-gray-900 pb-8 mb-10">
-            <div className="flex justify-between items-start mb-6">
-              <div>
-                <h1 className="text-4xl font-serif font-bold text-gray-900 tracking-tight mb-2">Evaluation Report</h1>
-                <p className="text-xl text-gray-600 font-serif">{assessment.frameworkName}</p>
-              </div>
-              <div className="text-right">
-                <div className="text-sm font-medium uppercase tracking-wider text-gray-500 mb-1">Date of Assessment</div>
-                <div className="text-lg">{format(new Date(assessment.date), "MMMM d, yyyy")}</div>
-              </div>
-            </div>
+      <main className="max-w-4xl mx-auto px-6 py-12 print:py-0 print:px-0 print:max-w-none">
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-12 print:shadow-none print:border-0 print:rounded-none print:p-8">
 
-            <div className="grid grid-cols-2 gap-8 mt-8 p-6 bg-gray-50 rounded-lg">
+          {/* Report Header */}
+          <div className="border-b-2 border-primary pb-8 mb-10">
+            <div className="flex items-start justify-between">
               <div>
-                <div className="text-sm font-medium uppercase tracking-wider text-gray-500 mb-1">Learning Facilitator / Coach Developer</div>
-                <div className="text-lg font-medium">{assessment.subjectName}</div>
+                <p className="text-sm font-medium uppercase tracking-widest text-primary mb-2">
+                  Canada Soccer Coach Developer Hub
+                </p>
+                <h1 className="text-4xl font-serif font-bold text-gray-900 mb-1">
+                  {assessment.subjectName}
+                </h1>
+                <p className="text-lg text-gray-600">{assessment.frameworkName}</p>
               </div>
+              <img src="/logo.png" alt="Canada Soccer" className="h-16 w-auto print:h-14" />
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mt-8">
               <div>
                 <div className="text-sm font-medium uppercase tracking-wider text-gray-500 mb-1">Master Coach Developer</div>
-                <div className="text-lg font-medium">{assessment.evaluatorName}</div>
+                <div className="text-gray-800">{assessment.evaluatorName}</div>
+              </div>
+              <div>
+                <div className="text-sm font-medium uppercase tracking-wider text-gray-500 mb-1">Date</div>
+                <div className="text-gray-800">{format(new Date(assessment.date), "MMMM d, yyyy")}</div>
               </div>
               <div>
                 <div className="text-sm font-medium uppercase tracking-wider text-gray-500 mb-1">Course</div>
@@ -105,13 +111,21 @@ export default function AssessmentReport() {
                 <div className="text-gray-800">{assessment.province || "—"}</div>
               </div>
             </div>
+            {useCustomScale && (
+              <div className="mt-6 flex items-center gap-2 flex-wrap">
+                <span className="text-sm font-medium text-gray-500">Grading Scale:</span>
+                {gradingLevels.map((l, i) => (
+                  <span key={i} className="text-sm px-2.5 py-0.5 rounded-full border border-gray-200 bg-gray-50 text-gray-700">{l}</span>
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* Overall Section */}
+          {/* Overall Assessment */}
           <div className="mb-12">
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-2xl font-serif font-bold text-gray-900">Overall Assessment</h2>
-              <ReportGradeBadge grade={assessment.overallGrade} large />
+              <GradeBadge grade={assessment.overallGrade} large />
             </div>
 
             <div className="grid grid-cols-2 gap-8 mb-8">
@@ -143,51 +157,101 @@ export default function AssessmentReport() {
             )}
           </div>
 
-          {/* Detailed Criteria */}
+          {/* Detailed Observations */}
           <div>
-            <h2 className="text-2xl font-serif font-bold text-gray-900 mb-6 border-b border-gray-200 pb-2">Detailed Observations</h2>
-            <div className="space-y-10">
-              {assessment.criteria.map((criterion, index) => (
-                <div key={criterion.id} className="break-inside-avoid">
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="pr-8">
-                      <h3 className="text-xl font-serif font-bold text-gray-900 flex items-center gap-3">
-                        <span className="text-gray-400 text-lg font-sans w-6">{index + 1}.</span>
-                        {criterion.name}
-                      </h3>
-                      <p className="text-sm text-gray-500 mt-1 ml-9">{criterion.descriptor}</p>
-                    </div>
-                    <div className="shrink-0">
-                      <ReportGradeBadge grade={criterion.grade} />
-                    </div>
-                  </div>
+            <h2 className="text-2xl font-serif font-bold text-gray-900 mb-6 border-b border-gray-200 pb-2">
+              Detailed Observations
+            </h2>
 
-                  <div className="ml-9 space-y-6">
-                    {criterion.evidence && (
-                      <div>
-                        <h4 className="text-sm font-medium uppercase tracking-wider text-gray-500 mb-2">Evidence</h4>
-                        <div className="prose prose-sm max-w-none text-gray-800 whitespace-pre-wrap leading-relaxed border-l-2 border-gray-200 pl-4 py-1">
-                          {criterion.evidence}
+            {hasSkillGrouping ? (
+              <div className="space-y-10">
+                {skillGroups.map((group) => (
+                  <div key={group.skill} className="break-inside-avoid">
+                    {group.skill && (
+                      <h3 className="text-lg font-semibold text-gray-800 mb-4 pb-2 border-b border-gray-100 flex items-center gap-2">
+                        <span className="w-1.5 h-5 bg-primary rounded-full inline-block shrink-0" />
+                        {group.skill}
+                      </h3>
+                    )}
+                    <div className="space-y-6">
+                      {group.criteria.map((criterion, idx) => (
+                        <div key={criterion.id} className="ml-4 break-inside-avoid">
+                          <div className="flex items-start justify-between mb-3">
+                            <p className="text-gray-800 font-medium flex-1 pr-4">
+                              <span className="text-gray-400 mr-2">{idx + 1}.</span>
+                              {criterion.name}
+                            </p>
+                            <div className="shrink-0">
+                              <GradeBadge grade={criterion.grade} />
+                            </div>
+                          </div>
+                          {(criterion.evidence || criterion.feedback) && (
+                            <div className="ml-5 space-y-3">
+                              {criterion.evidence && (
+                                <div>
+                                  <h4 className="text-xs font-medium uppercase tracking-wider text-gray-500 mb-1">Evidence</h4>
+                                  <div className="text-sm text-gray-800 whitespace-pre-wrap leading-relaxed border-l-2 border-gray-200 pl-3 py-0.5">
+                                    {criterion.evidence}
+                                  </div>
+                                </div>
+                              )}
+                              {criterion.feedback && (
+                                <div>
+                                  <h4 className="text-xs font-medium uppercase tracking-wider text-gray-500 mb-1">Feedback</h4>
+                                  <div className="text-sm text-gray-800 whitespace-pre-wrap leading-relaxed border-l-2 border-blue-200 pl-3 py-0.5">
+                                    {criterion.feedback}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </div>
-                      </div>
-                    )}
-                    {criterion.feedback && (
-                      <div>
-                        <h4 className="text-sm font-medium uppercase tracking-wider text-gray-500 mb-2">Feedback</h4>
-                        <div className="prose prose-sm max-w-none text-gray-800 whitespace-pre-wrap leading-relaxed border-l-2 border-blue-200 pl-4 py-1">
-                          {criterion.feedback}
-                        </div>
-                      </div>
-                    )}
-                    {!criterion.evidence && !criterion.feedback && (
-                      <p className="text-gray-400 italic">No notes recorded for this criterion.</p>
-                    )}
+                      ))}
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-10">
+                {assessment.criteria.map((criterion, index) => (
+                  <div key={criterion.id} className="break-inside-avoid">
+                    <div className="flex items-start justify-between mb-4">
+                      <div className="pr-8">
+                        <h3 className="text-xl font-serif font-bold text-gray-900 flex items-center gap-3">
+                          <span className="text-gray-400 text-lg font-sans w-6">{index + 1}.</span>
+                          {criterion.name}
+                        </h3>
+                        <p className="text-sm text-gray-500 mt-1 ml-9">{criterion.descriptor}</p>
+                      </div>
+                      <div className="shrink-0"><GradeBadge grade={criterion.grade} /></div>
+                    </div>
+                    <div className="ml-9 space-y-6">
+                      {criterion.evidence && (
+                        <div>
+                          <h4 className="text-sm font-medium uppercase tracking-wider text-gray-500 mb-2">Evidence</h4>
+                          <div className="prose prose-sm max-w-none text-gray-800 whitespace-pre-wrap leading-relaxed border-l-2 border-gray-200 pl-4 py-1">
+                            {criterion.evidence}
+                          </div>
+                        </div>
+                      )}
+                      {criterion.feedback && (
+                        <div>
+                          <h4 className="text-sm font-medium uppercase tracking-wider text-gray-500 mb-2">Feedback</h4>
+                          <div className="prose prose-sm max-w-none text-gray-800 whitespace-pre-wrap leading-relaxed border-l-2 border-blue-200 pl-4 py-1">
+                            {criterion.feedback}
+                          </div>
+                        </div>
+                      )}
+                      {!criterion.evidence && !criterion.feedback && (
+                        <p className="text-gray-400 italic">No notes recorded for this criterion.</p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
-          
+
           {/* Footer */}
           <div className="mt-16 pt-8 border-t border-gray-200 text-center text-sm text-gray-500 flex justify-between items-center print:block print:text-center">
             <p>Generated by Canada Soccer Coach Developer Hub • {format(new Date(), "MMMM d, yyyy")}</p>

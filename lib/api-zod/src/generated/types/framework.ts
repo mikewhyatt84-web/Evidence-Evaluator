@@ -13,6 +13,8 @@ export interface Framework {
   description: string;
   /** Role category for this framework */
   role?: string;
+  /** Custom grading scale levels (empty = use built-in grades) */
+  gradingLevels?: string[];
   isCustom: boolean;
   criteria: FrameworkCriterion[];
 }

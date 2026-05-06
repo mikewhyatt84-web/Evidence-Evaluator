@@ -44,18 +44,24 @@ const ROLE_OPTIONS = [
   "Assessor",
 ];
 
-interface DraftCriterion {
-  name: string;
-  descriptor: string;
+const DEFAULT_GRADING_LEVELS = [
+  "Highly Proficient",
+  "Competent",
+  "Developing",
+  "Needs Improvement",
+];
+
+interface DraftDescriptor {
+  text: string;
 }
 
 interface DraftSkill {
   name: string;
-  criteria: DraftCriterion[];
+  descriptors: DraftDescriptor[];
 }
 
 function emptySkill(): DraftSkill {
-  return { name: "", criteria: [{ name: "", descriptor: "" }] };
+  return { name: "", descriptors: [{ text: "" }] };
 }
 
 export default function FrameworksPage() {
@@ -70,6 +76,7 @@ export default function FrameworksPage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [role, setRole] = useState("");
+  const [gradingScale, setGradingScale] = useState<string[]>(DEFAULT_GRADING_LEVELS);
   const [skills, setSkills] = useState<DraftSkill[]>([emptySkill()]);
 
   const reset = () => {
@@ -77,72 +84,48 @@ export default function FrameworksPage() {
     setName("");
     setDescription("");
     setRole("");
+    setGradingScale(DEFAULT_GRADING_LEVELS);
     setSkills([emptySkill()]);
   };
 
+  /* ---- grading scale helpers ---- */
+  const addLevel = () => setGradingScale((p) => [...p, ""]);
+  const removeLevel = (i: number) => setGradingScale((p) => p.filter((_, j) => j !== i));
+  const updateLevel = (i: number, val: string) =>
+    setGradingScale((p) => p.map((l, j) => (j === i ? val : l)));
+
   /* ---- skill-level helpers ---- */
-  const addSkill = () => setSkills((prev) => [...prev, emptySkill()]);
-
-  const removeSkill = (si: number) =>
-    setSkills((prev) => prev.filter((_, i) => i !== si));
-
+  const addSkill = () => setSkills((p) => [...p, emptySkill()]);
+  const removeSkill = (si: number) => setSkills((p) => p.filter((_, i) => i !== si));
   const updateSkillName = (si: number, val: string) =>
-    setSkills((prev) =>
-      prev.map((s, i) => (i === si ? { ...s, name: val } : s)),
-    );
-
+    setSkills((p) => p.map((s, i) => (i === si ? { ...s, name: val } : s)));
   const moveSkillUp = (si: number) => {
     if (si === 0) return;
-    setSkills((prev) => {
-      const next = [...prev];
-      [next[si - 1], next[si]] = [next[si], next[si - 1]];
-      return next;
-    });
+    setSkills((p) => { const n = [...p]; [n[si - 1], n[si]] = [n[si], n[si - 1]]; return n; });
   };
-
   const moveSkillDown = (si: number) => {
-    setSkills((prev) => {
-      if (si >= prev.length - 1) return prev;
-      const next = [...prev];
-      [next[si], next[si + 1]] = [next[si + 1], next[si]];
-      return next;
+    setSkills((p) => {
+      if (si >= p.length - 1) return p;
+      const n = [...p]; [n[si], n[si + 1]] = [n[si + 1], n[si]]; return n;
     });
   };
 
-  /* ---- criterion-level helpers ---- */
-  const addCriterion = (si: number) =>
-    setSkills((prev) =>
-      prev.map((s, i) =>
-        i === si
-          ? { ...s, criteria: [...s.criteria, { name: "", descriptor: "" }] }
-          : s,
+  /* ---- descriptor-level helpers ---- */
+  const addDescriptor = (si: number) =>
+    setSkills((p) =>
+      p.map((s, i) => i === si ? { ...s, descriptors: [...s.descriptors, { text: "" }] } : s),
+    );
+  const removeDescriptor = (si: number, di: number) =>
+    setSkills((p) =>
+      p.map((s, i) =>
+        i === si ? { ...s, descriptors: s.descriptors.filter((_, j) => j !== di) } : s,
       ),
     );
-
-  const removeCriterion = (si: number, ci: number) =>
-    setSkills((prev) =>
-      prev.map((s, i) =>
+  const updateDescriptor = (si: number, di: number, val: string) =>
+    setSkills((p) =>
+      p.map((s, i) =>
         i === si
-          ? { ...s, criteria: s.criteria.filter((_, j) => j !== ci) }
-          : s,
-      ),
-    );
-
-  const updateCriterion = (
-    si: number,
-    ci: number,
-    key: keyof DraftCriterion,
-    val: string,
-  ) =>
-    setSkills((prev) =>
-      prev.map((s, i) =>
-        i === si
-          ? {
-              ...s,
-              criteria: s.criteria.map((c, j) =>
-                j === ci ? { ...c, [key]: val } : c,
-              ),
-            }
+          ? { ...s, descriptors: s.descriptors.map((d, j) => (j === di ? { text: val } : d)) }
           : s,
       ),
     );
@@ -154,28 +137,30 @@ export default function FrameworksPage() {
       name: string;
       description: string;
       role?: string;
+      gradingLevels?: string[];
       criteria: Array<{ name: string; skill?: string; descriptor: string }>;
     },
   ) => {
-    // group criteria by skill name to reconstruct draft skills
-    const grouped: Record<string, DraftCriterion[]> = {};
+    const grouped: Record<string, DraftDescriptor[]> = {};
     for (const c of fw.criteria) {
       const sn = c.skill ?? "";
       if (!grouped[sn]) grouped[sn] = [];
-      grouped[sn].push({ name: c.name, descriptor: c.descriptor });
+      grouped[sn].push({ text: c.name });
     }
     const draftSkills: DraftSkill[] =
       Object.keys(grouped).length > 0
-        ? Object.entries(grouped).map(([sn, crits]) => ({
-            name: sn,
-            criteria: crits,
-          }))
+        ? Object.entries(grouped).map(([sn, descs]) => ({ name: sn, descriptors: descs }))
         : [emptySkill()];
 
     setEditingId(id);
     setName(id ? fw.name : `${fw.name} (copy)`);
     setDescription(fw.description);
     setRole(fw.role ?? "");
+    setGradingScale(
+      fw.gradingLevels && fw.gradingLevels.length > 0
+        ? fw.gradingLevels
+        : DEFAULT_GRADING_LEVELS,
+    );
     setSkills(draftSkills);
     setOpen(true);
   };
@@ -183,28 +168,27 @@ export default function FrameworksPage() {
   /* ---- save ---- */
   const handleSave = async () => {
     const trimmedName = name.trim();
-    if (!trimmedName) {
-      toast.error("Please enter a framework name");
-      return;
-    }
+    if (!trimmedName) { toast.error("Please enter a framework name"); return; }
+    const levels = gradingScale.map((l) => l.trim()).filter(Boolean);
+    if (levels.length < 2) { toast.error("Add at least 2 grading scale levels"); return; }
+
     const flatCriteria = skills.flatMap((s) =>
-      s.criteria
-        .map((c) => ({
-          name: c.name.trim(),
+      s.descriptors
+        .map((d) => ({
+          name: d.text.trim(),
           skill: s.name.trim(),
-          descriptor: c.descriptor.trim(),
+          descriptor: d.text.trim(),
           weight: 1,
         }))
         .filter((c) => c.name),
     );
-    if (flatCriteria.length === 0) {
-      toast.error("Add at least one criterion");
-      return;
-    }
+    if (flatCriteria.length === 0) { toast.error("Add at least one evidence descriptor"); return; }
+
     const payload = {
       name: trimmedName,
       description: description.trim(),
       role,
+      gradingLevels: levels,
       criteria: flatCriteria,
     };
     try {
@@ -251,24 +235,20 @@ export default function FrameworksPage() {
 
           <Dialog open={open} onOpenChange={(o: boolean) => { setOpen(o); if (!o) reset(); }}>
             <DialogTrigger asChild>
-              <Button>
-                <Plus className="h-4 w-4 mr-2" /> New framework
-              </Button>
+              <Button><Plus className="h-4 w-4 mr-2" /> New framework</Button>
             </DialogTrigger>
 
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
-                <DialogTitle>
-                  {editingId ? "Edit framework" : "Create custom framework"}
-                </DialogTitle>
+                <DialogTitle>{editingId ? "Edit framework" : "Create custom framework"}</DialogTitle>
                 <DialogDescription>
                   {editingId
-                    ? "Changes apply to future assessments. Existing assessments keep their original criteria."
-                    : "Define skills and criteria that evaluators can use when starting an assessment."}
+                    ? "Changes apply to future assessments only."
+                    : "Define a grading scale, then add skills and their evidence descriptors."}
                 </DialogDescription>
               </DialogHeader>
 
-              <div className="space-y-5 py-2">
+              <div className="space-y-6 py-2">
                 {/* Name */}
                 <div className="space-y-2">
                   <Label htmlFor="fw-name">Name</Label>
@@ -307,10 +287,54 @@ export default function FrameworksPage() {
                   />
                 </div>
 
-                {/* Skills + criteria */}
+                {/* Grading Scale */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label>Grading Scale</Label>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Levels evaluators will choose from for each descriptor (highest → lowest)
+                      </p>
+                    </div>
+                    <Button type="button" variant="outline" size="sm" onClick={addLevel}>
+                      <Plus className="h-3 w-3 mr-1" /> Add level
+                    </Button>
+                  </div>
+                  <div className="border border-border rounded-lg divide-y divide-border/60">
+                    {gradingScale.map((level, i) => (
+                      <div key={i} className="flex items-center gap-2 px-3 py-2">
+                        <span className="text-xs text-muted-foreground w-5 shrink-0 text-right">{i + 1}</span>
+                        <Input
+                          placeholder={`Level ${i + 1}`}
+                          value={level}
+                          onChange={(e: ChangeEvent<HTMLInputElement>) => updateLevel(i, e.target.value)}
+                          className="flex-1 h-8 text-sm border-0 shadow-none focus-visible:ring-0 bg-transparent px-1"
+                        />
+                        {gradingScale.length > 2 && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 shrink-0"
+                            onClick={() => removeLevel(i)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Skills + Descriptors */}
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <Label>Skills</Label>
+                    <div>
+                      <Label>Skills</Label>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Add skills, then write evidence descriptors under each
+                      </p>
+                    </div>
                     <Button type="button" variant="outline" size="sm" onClick={addSkill}>
                       <Plus className="h-3 w-3 mr-1" /> Add skill
                     </Button>
@@ -320,90 +344,53 @@ export default function FrameworksPage() {
                     <div key={si} className="border border-border rounded-lg overflow-hidden">
                       {/* Skill header */}
                       <div className="flex items-center gap-2 bg-muted/40 px-3 py-2 border-b border-border">
-                        <div className="flex flex-col gap-0.5 text-muted-foreground">
-                          <button
-                            type="button"
-                            onClick={() => moveSkillUp(si)}
-                            disabled={si === 0}
-                            className="disabled:opacity-30 hover:text-foreground leading-none text-xs"
-                          >
-                            ▲
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => moveSkillDown(si)}
-                            disabled={si === skills.length - 1}
-                            className="disabled:opacity-30 hover:text-foreground leading-none text-xs"
-                          >
-                            ▼
-                          </button>
+                        <div className="flex flex-col gap-0.5 text-muted-foreground shrink-0">
+                          <button type="button" onClick={() => moveSkillUp(si)} disabled={si === 0}
+                            className="disabled:opacity-30 hover:text-foreground leading-none text-xs">▲</button>
+                          <button type="button" onClick={() => moveSkillDown(si)} disabled={si === skills.length - 1}
+                            className="disabled:opacity-30 hover:text-foreground leading-none text-xs">▼</button>
                         </div>
                         <Input
-                          placeholder={`Skill ${si + 1} name (e.g. Communication: Listening)`}
+                          placeholder={`Skill name (e.g. Communication: Non-Verbal)`}
                           value={skill.name}
                           onChange={(e: ChangeEvent<HTMLInputElement>) => updateSkillName(si, e.target.value)}
                           className="flex-1 h-8 text-sm font-medium bg-transparent border-0 shadow-none focus-visible:ring-0 px-0"
                         />
                         {skills.length > 1 && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 shrink-0"
-                            onClick={() => removeSkill(si)}
-                          >
+                          <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0"
+                            onClick={() => removeSkill(si)}>
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
                         )}
                       </div>
 
-                      {/* Criteria under this skill */}
-                      <div className="divide-y divide-border/60">
-                        {skill.criteria.map((c, ci) => (
-                          <div key={ci} className="flex gap-2 items-start p-3">
-                            <GripVertical className="h-4 w-4 mt-2 text-muted-foreground shrink-0" />
-                            <div className="flex-1 space-y-2">
-                              <Input
-                                placeholder={`Criterion ${ci + 1} name`}
-                                value={c.name}
-                                onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                                  updateCriterion(si, ci, "name", e.target.value)
-                                }
-                              />
-                              <Textarea
-                                placeholder="What strong evidence looks like (descriptor)"
-                                value={c.descriptor}
-                                onChange={(e: ChangeEvent<HTMLTextAreaElement>) =>
-                                  updateCriterion(si, ci, "descriptor", e.target.value)
-                                }
-                                rows={2}
-                              />
-                            </div>
-                            {skill.criteria.length > 1 && (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 mt-1 shrink-0"
-                                onClick={() => removeCriterion(si, ci)}
-                              >
-                                <Trash2 className="h-4 w-4" />
+                      {/* Evidence Descriptors */}
+                      <div className="divide-y divide-border/40">
+                        {skill.descriptors.map((d, di) => (
+                          <div key={di} className="flex items-center gap-2 px-3 py-2">
+                            <GripVertical className="h-4 w-4 text-muted-foreground shrink-0" />
+                            <Input
+                              placeholder={`Evidence descriptor ${di + 1} (what strong evidence looks like)`}
+                              value={d.text}
+                              onChange={(e: ChangeEvent<HTMLInputElement>) => updateDescriptor(si, di, e.target.value)}
+                              className="flex-1 text-sm"
+                            />
+                            {skill.descriptors.length > 1 && (
+                              <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0"
+                                onClick={() => removeDescriptor(si, di)}>
+                                <Trash2 className="h-3.5 w-3.5" />
                               </Button>
                             )}
                           </div>
                         ))}
                       </div>
 
-                      {/* Add criterion button */}
-                      <div className="px-3 py-2 border-t border-border/60">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="w-full text-muted-foreground"
-                          onClick={() => addCriterion(si)}
-                        >
-                          <Plus className="h-3 w-3 mr-1" /> Add criterion
+                      {/* Add descriptor */}
+                      <div className="px-3 py-1.5 border-t border-border/40">
+                        <Button type="button" variant="ghost" size="sm"
+                          className="w-full text-muted-foreground text-xs h-7"
+                          onClick={() => addDescriptor(si)}>
+                          <Plus className="h-3 w-3 mr-1" /> Add descriptor
                         </Button>
                       </div>
                     </div>
@@ -412,9 +399,7 @@ export default function FrameworksPage() {
               </div>
 
               <DialogFooter>
-                <Button variant="outline" onClick={() => setOpen(false)}>
-                  Cancel
-                </Button>
+                <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
                 <Button onClick={handleSave} disabled={isSaving}>
                   {editingId
                     ? isSaving ? "Saving…" : "Save changes"
@@ -434,20 +419,21 @@ export default function FrameworksPage() {
           </div>
         ) : (
           frameworks?.map((fw) => {
-            // group criteria by skill for display
-            const bySkill: Record<string, Array<{ name: string; skill?: string }>> = {};
+            const bySkill: Record<string, string[]> = {};
             for (const c of fw.criteria) {
               const key = c.skill ?? "";
               if (!bySkill[key]) bySkill[key] = [];
-              bySkill[key].push(c);
+              bySkill[key].push(c.name);
             }
             const skillGroups = Object.entries(bySkill);
+            const hasSkills = skillGroups.some(([sk]) => sk);
+            const levels = fw.gradingLevels ?? [];
 
             return (
               <Card key={fw.id}>
                 <CardHeader>
                   <div className="flex items-start justify-between gap-4">
-                    <div className="space-y-1">
+                    <div className="space-y-1 flex-1">
                       <CardTitle className="flex items-center gap-2 flex-wrap">
                         {fw.name}
                         {fw.isCustom ? (
@@ -466,29 +452,25 @@ export default function FrameworksPage() {
                         )}
                       </CardTitle>
                       <CardDescription>{fw.description}</CardDescription>
+                      {levels.length > 0 && (
+                        <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                          <span className="text-xs text-muted-foreground">Scale:</span>
+                          {levels.map((l, i) => (
+                            <Badge key={i} variant="outline" className="text-xs px-2 py-0">{l}</Badge>
+                          ))}
+                        </div>
+                      )}
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => openFromFramework(null, fw)}
-                      >
+                      <Button variant="ghost" size="sm" onClick={() => openFromFramework(null, fw)}>
                         <Copy className="h-4 w-4 mr-1" /> Duplicate
                       </Button>
                       {fw.isCustom && (
                         <>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => openFromFramework(fw.id, fw)}
-                          >
+                          <Button variant="ghost" size="sm" onClick={() => openFromFramework(fw.id, fw)}>
                             <Pencil className="h-4 w-4 mr-1" /> Edit
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleDelete(fw.id, fw.name)}
-                          >
+                          <Button variant="ghost" size="icon" onClick={() => handleDelete(fw.id, fw.name)}>
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         </>
@@ -497,9 +479,9 @@ export default function FrameworksPage() {
                   </div>
                 </CardHeader>
                 <CardContent>
-                  {skillGroups.length > 0 && skillGroups.some(([sk]) => sk) ? (
-                    <div className="space-y-2">
-                      {skillGroups.map(([skillName, crits]) => (
+                  {hasSkills ? (
+                    <div className="space-y-3">
+                      {skillGroups.map(([skillName, names]) => (
                         <div key={skillName}>
                           {skillName && (
                             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-1">
@@ -507,8 +489,8 @@ export default function FrameworksPage() {
                             </p>
                           )}
                           <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-0.5 text-sm ml-2">
-                            {crits.map((c, idx) => (
-                              <li key={idx} className="text-foreground/80">• {c.name}</li>
+                            {names.map((n, idx) => (
+                              <li key={idx} className="text-foreground/80 truncate">• {n}</li>
                             ))}
                           </ul>
                         </div>

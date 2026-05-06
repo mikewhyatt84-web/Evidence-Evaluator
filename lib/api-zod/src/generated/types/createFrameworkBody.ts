@@ -13,6 +13,8 @@ export interface CreateFrameworkBody {
   description: string;
   /** Role category for this framework */
   role?: string;
+  /** Custom grading scale levels */
+  gradingLevels?: string[];
   /** @minItems 1 */
   criteria: FrameworkCriterion[];
 }

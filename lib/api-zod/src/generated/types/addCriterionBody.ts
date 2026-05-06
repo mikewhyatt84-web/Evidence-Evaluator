@@ -8,6 +8,7 @@
 
 export interface AddCriterionBody {
   name: string;
+  skill?: string;
   descriptor: string;
   weight: number;
 }

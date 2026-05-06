@@ -5,16 +5,18 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { GradeLevel } from "./gradeLevel";
 
 export interface Criterion {
   id: string;
   assessmentId: string;
   name: string;
+  /** Skill section this criterion belongs to */
+  skill?: string;
   descriptor: string;
   /** Observations and evidence captured by the evaluator */
   evidence: string;
-  grade?: GradeLevel | null;
+  /** Selected grade level (GradeLevel enum value or custom text) */
+  grade?: string | null;
   feedback: string;
   weight: number;
   order: number;
