@@ -57,11 +57,12 @@ interface DraftDescriptor {
 
 interface DraftSkill {
   name: string;
+  evidenceDescription: string;
   descriptors: DraftDescriptor[];
 }
 
 function emptySkill(): DraftSkill {
-  return { name: "", descriptors: [{ text: "" }] };
+  return { name: "", evidenceDescription: "", descriptors: [{ text: "" }] };
 }
 
 export default function FrameworksPage() {
@@ -99,6 +100,8 @@ export default function FrameworksPage() {
   const removeSkill = (si: number) => setSkills((p) => p.filter((_, i) => i !== si));
   const updateSkillName = (si: number, val: string) =>
     setSkills((p) => p.map((s, i) => (i === si ? { ...s, name: val } : s)));
+  const updateSkillEvidenceDescription = (si: number, val: string) =>
+    setSkills((p) => p.map((s, i) => (i === si ? { ...s, evidenceDescription: val } : s)));
   const moveSkillUp = (si: number) => {
     if (si === 0) return;
     setSkills((p) => { const n = [...p]; [n[si - 1], n[si]] = [n[si], n[si - 1]]; return n; });
@@ -141,15 +144,19 @@ export default function FrameworksPage() {
       criteria: Array<{ name: string; skill?: string; descriptor: string }>;
     },
   ) => {
-    const grouped: Record<string, DraftDescriptor[]> = {};
+    const grouped: Record<string, { descs: DraftDescriptor[]; evidenceDescription: string }> = {};
     for (const c of fw.criteria) {
       const sn = c.skill ?? "";
-      if (!grouped[sn]) grouped[sn] = [];
-      grouped[sn].push({ text: c.name });
+      if (!grouped[sn]) grouped[sn] = { descs: [], evidenceDescription: c.descriptor !== c.name ? c.descriptor : "" };
+      grouped[sn].descs.push({ text: c.name });
     }
     const draftSkills: DraftSkill[] =
       Object.keys(grouped).length > 0
-        ? Object.entries(grouped).map(([sn, descs]) => ({ name: sn, descriptors: descs }))
+        ? Object.entries(grouped).map(([sn, { descs, evidenceDescription }]) => ({
+            name: sn,
+            evidenceDescription,
+            descriptors: descs,
+          }))
         : [emptySkill()];
 
     setEditingId(id);
@@ -177,7 +184,7 @@ export default function FrameworksPage() {
         .map((d) => ({
           name: d.text.trim(),
           skill: s.name.trim(),
-          descriptor: d.text.trim(),
+          descriptor: s.evidenceDescription.trim() || d.text.trim(),
           weight: 1,
         }))
         .filter((c) => c.name),
@@ -362,6 +369,22 @@ export default function FrameworksPage() {
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
                         )}
+                      </div>
+
+                      {/* Evidence Description for this skill */}
+                      <div className="px-3 py-2.5 border-b border-border/40 bg-blue-50/40">
+                        <label className="text-xs font-medium text-blue-700 mb-1 block">
+                          Evidence Description
+                        </label>
+                        <Textarea
+                          placeholder="Describe what observable evidence looks like for this skill (guides the evaluator during observation)…"
+                          value={skill.evidenceDescription}
+                          onChange={(e: ChangeEvent<HTMLTextAreaElement>) =>
+                            updateSkillEvidenceDescription(si, e.target.value)
+                          }
+                          rows={2}
+                          className="text-sm resize-none border-blue-200 bg-white focus-visible:ring-blue-300"
+                        />
                       </div>
 
                       {/* Evidence Descriptors */}
