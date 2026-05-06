@@ -35,8 +35,19 @@ async function ensureUser(userId: string): Promise<{
     where: eq(usersTable.id, userId),
   });
   if (existing) {
+    // If this user's email is in ADMIN_EMAILS but they aren't marked admin yet, promote them.
+    const shouldBeAdmin =
+      !existing.isAdmin &&
+      !!existing.email &&
+      ADMIN_EMAILS.includes(existing.email.toLowerCase());
+    if (shouldBeAdmin) {
+      await db
+        .update(usersTable)
+        .set({ isAdmin: true })
+        .where(eq(usersTable.id, userId));
+    }
     return {
-      isAdmin: existing.isAdmin,
+      isAdmin: existing.isAdmin || shouldBeAdmin,
       email: existing.email,
       name: existing.name,
       role: existing.role ?? null,
