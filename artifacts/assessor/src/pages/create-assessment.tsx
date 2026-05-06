@@ -9,7 +9,6 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Form,
   FormControl,
@@ -36,13 +35,30 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
+const CANADIAN_PROVINCES = [
+  "Alberta",
+  "British Columbia",
+  "Manitoba",
+  "New Brunswick",
+  "Newfoundland and Labrador",
+  "Northwest Territories",
+  "Nova Scotia",
+  "Nunavut",
+  "Ontario",
+  "Prince Edward Island",
+  "Quebec",
+  "Saskatchewan",
+  "Yukon",
+];
+
 const formSchema = z.object({
-  subjectName: z.string().min(1, "Subject name is required"),
-  subjectRole: z.string().min(1, "Subject role is required"),
-  evaluatorName: z.string().min(1, "Evaluator name is required"),
+  subjectName: z.string().min(1, "This field is required"),
+  subjectRole: z.string(),
+  evaluatorName: z.string().min(1, "This field is required"),
   frameworkId: z.string().min(1, "Please select a framework"),
   date: z.date({ required_error: "Date is required" }),
-  context: z.string(),
+  course: z.string().min(1, "Course is required"),
+  province: z.string().min(1, "Province is required"),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -62,7 +78,8 @@ export default function CreateAssessment() {
       evaluatorName: "",
       frameworkId: "",
       date: new Date(),
-      context: "",
+      course: "",
+      province: "",
     },
   });
 
@@ -82,8 +99,13 @@ export default function CreateAssessment() {
   const onSubmit = (values: FormValues) => {
     createAssessment.mutate({
       data: {
-        ...values,
+        subjectName: values.subjectName,
+        subjectRole: values.subjectRole,
+        evaluatorName: values.evaluatorName,
+        frameworkId: values.frameworkId,
         date: values.date.toISOString(),
+        course: values.course,
+        province: values.province,
       }
     });
   };
@@ -111,13 +133,13 @@ export default function CreateAssessment() {
           <CardHeader className="border-b border-border/50 pb-6 mb-6">
             <CardTitle className="text-2xl font-serif">Assessment Details</CardTitle>
             <CardDescription>
-              Start a new evaluation by selecting a framework and filling out the context.
+              Start a new evaluation by selecting a framework and filling out the details below.
             </CardDescription>
           </CardHeader>
           <CardContent>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-                
+
                 <FormField
                   control={form.control}
                   name="frameworkId"
@@ -149,44 +171,43 @@ export default function CreateAssessment() {
                   )}
                 />
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <FormField
-                    control={form.control}
-                    name="subjectName"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Subject Name</FormLabel>
-                        <FormControl>
-                          <Input placeholder="e.g. Jane Doe" {...field} className="bg-muted/30" />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="subjectRole"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Subject Role</FormLabel>
-                        <FormControl>
-                          <Input placeholder="e.g. Senior Teacher" {...field} className="bg-muted/30" />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
+                <FormField
+                  control={form.control}
+                  name="subjectName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Learning Facilitator / Coach Developer Name</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g. Jane Doe" {...field} className="bg-muted/30" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="evaluatorName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Master Coach Developer Name</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g. John Smith" {...field} className="bg-muted/30" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <FormField
                     control={form.control}
-                    name="evaluatorName"
+                    name="course"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Evaluator Name</FormLabel>
+                        <FormLabel>Course</FormLabel>
                         <FormControl>
-                          <Input placeholder="e.g. John Smith" {...field} className="bg-muted/30" />
+                          <Input placeholder="e.g. C Licence" {...field} className="bg-muted/30" />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -194,41 +215,22 @@ export default function CreateAssessment() {
                   />
                   <FormField
                     control={form.control}
-                    name="date"
+                    name="province"
                     render={({ field }) => (
-                      <FormItem className="flex flex-col pt-1.5">
-                        <FormLabel>Observation Date</FormLabel>
-                        <Popover>
-                          <PopoverTrigger asChild>
-                            <FormControl>
-                              <Button
-                                variant={"outline"}
-                                className={cn(
-                                  "w-full pl-3 text-left font-normal bg-muted/30 border-input",
-                                  !field.value && "text-muted-foreground"
-                                )}
-                              >
-                                {field.value ? (
-                                  format(field.value, "PPP")
-                                ) : (
-                                  <span>Pick a date</span>
-                                )}
-                                <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                              </Button>
-                            </FormControl>
-                          </PopoverTrigger>
-                          <PopoverContent className="w-auto p-0" align="start">
-                            <Calendar
-                              mode="single"
-                              selected={field.value}
-                              onSelect={field.onChange}
-                              disabled={(date) =>
-                                date > new Date() || date < new Date("1900-01-01")
-                              }
-                              initialFocus
-                            />
-                          </PopoverContent>
-                        </Popover>
+                      <FormItem>
+                        <FormLabel>Province</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger className="w-full bg-muted/30">
+                              <SelectValue placeholder="Select a province" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {CANADIAN_PROVINCES.map((p) => (
+                              <SelectItem key={p} value={p}>{p}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -237,20 +239,41 @@ export default function CreateAssessment() {
 
                 <FormField
                   control={form.control}
-                  name="context"
+                  name="date"
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Context / Setting</FormLabel>
-                      <FormControl>
-                        <Textarea 
-                          placeholder="e.g. Year 10 Math, period 3. Focus on problem solving."
-                          className="resize-none min-h-[100px] bg-muted/30"
-                          {...field} 
-                        />
-                      </FormControl>
-                      <FormDescription>
-                        Briefly describe the setting, environment, or specific focus of this assessment.
-                      </FormDescription>
+                    <FormItem className="flex flex-col pt-1.5">
+                      <FormLabel>Observation Date</FormLabel>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <FormControl>
+                            <Button
+                              variant={"outline"}
+                              className={cn(
+                                "w-full pl-3 text-left font-normal bg-muted/30 border-input",
+                                !field.value && "text-muted-foreground"
+                              )}
+                            >
+                              {field.value ? (
+                                format(field.value, "PPP")
+                              ) : (
+                                <span>Pick a date</span>
+                              )}
+                              <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                            </Button>
+                          </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar
+                            mode="single"
+                            selected={field.value}
+                            onSelect={field.onChange}
+                            disabled={(date) =>
+                              date > new Date() || date < new Date("1900-01-01")
+                            }
+                            initialFocus
+                          />
+                        </PopoverContent>
+                      </Popover>
                       <FormMessage />
                     </FormItem>
                   )}

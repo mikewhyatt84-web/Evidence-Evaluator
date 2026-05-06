@@ -202,7 +202,8 @@ export const CreateAssessmentBody = zod.object({
   evaluatorName: zod.string().min(1),
   frameworkId: zod.string(),
   date: zod.coerce.date(),
-  context: zod.string(),
+  course: zod.string(),
+  province: zod.string(),
 });
 
 /**
@@ -221,7 +222,12 @@ export const GetAssessmentResponse = zod.object({
   frameworkName: zod.string(),
   status: zod.enum(["draft", "complete"]),
   date: zod.coerce.date(),
-  context: zod.string().describe("Setting \/ lesson \/ project being observed"),
+  context: zod
+    .string()
+    .optional()
+    .describe("Legacy field — preserved for existing records"),
+  course: zod.string().describe("Course being assessed"),
+  province: zod.string().describe("Province or territory"),
   overallGrade: zod
     .union([
       zod
@@ -283,7 +289,8 @@ export const UpdateAssessmentBody = zod.object({
   subjectRole: zod.string().optional(),
   evaluatorName: zod.string().optional(),
   date: zod.coerce.date().optional(),
-  context: zod.string().optional(),
+  course: zod.string().optional(),
+  province: zod.string().optional(),
   status: zod.enum(["draft", "complete"]).optional(),
   overallGrade: zod
     .union([
@@ -313,7 +320,12 @@ export const UpdateAssessmentResponse = zod.object({
   frameworkName: zod.string(),
   status: zod.enum(["draft", "complete"]),
   date: zod.coerce.date(),
-  context: zod.string().describe("Setting \/ lesson \/ project being observed"),
+  context: zod
+    .string()
+    .optional()
+    .describe("Legacy field — preserved for existing records"),
+  course: zod.string().describe("Course being assessed"),
+  province: zod.string().describe("Province or territory"),
   overallGrade: zod
     .union([
       zod

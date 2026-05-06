@@ -14,5 +14,6 @@ export interface CreateAssessmentBody {
   evaluatorName: string;
   frameworkId: string;
   date: Date;
-  context: string;
+  course: string;
+  province: string;
 }

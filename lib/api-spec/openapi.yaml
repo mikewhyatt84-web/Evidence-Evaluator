@@ -407,7 +407,7 @@ components:
 
     Assessment:
       type: object
-      required: [id, subjectName, subjectRole, evaluatorName, frameworkId, frameworkName, status, date, context, strengths, areasForImprovement, overallFeedback, criteria, createdAt, updatedAt]
+      required: [id, subjectName, subjectRole, evaluatorName, frameworkId, frameworkName, status, date, course, province, strengths, areasForImprovement, overallFeedback, criteria, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -428,7 +428,13 @@ components:
           format: date
         context:
           type: string
-          description: Setting / lesson / project being observed
+          description: Legacy field — preserved for existing records
+        course:
+          type: string
+          description: Course being assessed
+        province:
+          type: string
+          description: Province or territory
         overallGrade:
           oneOf:
             - $ref: "#/components/schemas/GradeLevel"
@@ -452,7 +458,7 @@ components:
 
     CreateAssessmentBody:
       type: object
-      required: [subjectName, subjectRole, evaluatorName, frameworkId, date, context]
+      required: [subjectName, subjectRole, evaluatorName, frameworkId, date, course, province]
       properties:
         subjectName:
           type: string
@@ -467,7 +473,9 @@ components:
         date:
           type: string
           format: date
-        context:
+        course:
+          type: string
+        province:
           type: string
 
     UpdateAssessmentBody:
@@ -482,7 +490,9 @@ components:
         date:
           type: string
           format: date
-        context:
+        course:
+          type: string
+        province:
           type: string
         status:
           $ref: "#/components/schemas/AssessmentStatus"

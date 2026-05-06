@@ -89,8 +89,12 @@ export interface Assessment {
   frameworkName: string;
   status: AssessmentStatus;
   date: string;
-  /** Setting / lesson / project being observed */
-  context: string;
+  /** Legacy field — preserved for existing records */
+  context?: string;
+  /** Course being assessed */
+  course: string;
+  /** Province or territory */
+  province: string;
   overallGrade?: GradeLevel | null;
   strengths: string;
   areasForImprovement: string;
@@ -108,7 +112,8 @@ export interface CreateAssessmentBody {
   evaluatorName: string;
   frameworkId: string;
   date: string;
-  context: string;
+  course: string;
+  province: string;
 }
 
 export interface UpdateAssessmentBody {
@@ -116,7 +121,8 @@ export interface UpdateAssessmentBody {
   subjectRole?: string;
   evaluatorName?: string;
   date?: string;
-  context?: string;
+  course?: string;
+  province?: string;
   status?: AssessmentStatus;
   overallGrade?: GradeLevel | null;
   strengths?: string;

@@ -60,6 +60,8 @@ function serializeAssessment(
     status: a.status,
     date: a.date,
     context: a.context,
+    course: a.course,
+    province: a.province,
     overallGrade: a.overallGrade,
     strengths: a.strengths,
     areasForImprovement: a.areasForImprovement,
@@ -187,7 +189,7 @@ router.get("/assessments", async (req, res) => {
       ilike(assessmentsTable.subjectName, like),
       ilike(assessmentsTable.evaluatorName, like),
       ilike(assessmentsTable.frameworkName, like),
-      ilike(assessmentsTable.context, like),
+      ilike(assessmentsTable.course, like),
     );
     if (orFilter) filters.push(orFilter as unknown as ReturnType<typeof eq>);
   }
@@ -257,7 +259,8 @@ router.post("/assessments", async (req, res) => {
       frameworkName: fw.name,
       status: "draft",
       date,
-      context: body.context ?? "",
+      course: body.course ?? "",
+      province: body.province ?? "",
     })
     .returning();
 
@@ -340,7 +343,8 @@ router.patch("/assessments/:id", async (req, res) => {
     update.date =
       data.date instanceof Date ? data.date.toISOString().slice(0, 10) : String(data.date);
   }
-  if (data.context !== undefined) update.context = data.context;
+  if (data.course !== undefined) update.course = data.course;
+  if (data.province !== undefined) update.province = data.province;
   if (data.status !== undefined) update.status = data.status;
   if (data.overallGrade !== undefined) update.overallGrade = data.overallGrade;
   if (data.strengths !== undefined) update.strengths = data.strengths;

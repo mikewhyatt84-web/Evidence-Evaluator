@@ -18,8 +18,12 @@ export interface Assessment {
   frameworkName: string;
   status: AssessmentStatus;
   date: Date;
-  /** Setting / lesson / project being observed */
-  context: string;
+  /** Legacy field — preserved for existing records */
+  context?: string;
+  /** Course being assessed */
+  course: string;
+  /** Province or territory */
+  province: string;
   overallGrade?: GradeLevel | null;
   strengths: string;
   areasForImprovement: string;

@@ -377,20 +377,20 @@ export default function AssessmentEditor() {
         {/* Metadata Banner */}
         <div className="bg-muted/20 rounded-xl p-6 border border-border/50 flex flex-wrap gap-x-12 gap-y-4 text-sm">
           <div>
-            <p className="text-muted-foreground mb-1">Subject Role</p>
-            <p className="font-medium text-foreground">{assessment.subjectRole}</p>
+            <p className="text-muted-foreground mb-1">Master Coach Developer</p>
+            <p className="font-medium text-foreground">{assessment.evaluatorName}</p>
           </div>
           <div>
-            <p className="text-muted-foreground mb-1">Evaluator</p>
-            <p className="font-medium text-foreground">{assessment.evaluatorName}</p>
+            <p className="text-muted-foreground mb-1">Course</p>
+            <p className="font-medium text-foreground">{assessment.course || <span className="text-muted-foreground italic">—</span>}</p>
+          </div>
+          <div>
+            <p className="text-muted-foreground mb-1">Province</p>
+            <p className="font-medium text-foreground">{assessment.province || <span className="text-muted-foreground italic">—</span>}</p>
           </div>
           <div>
             <p className="text-muted-foreground mb-1">Date</p>
             <p className="font-medium text-foreground">{format(new Date(assessment.date), "MMMM d, yyyy")}</p>
-          </div>
-          <div className="w-full">
-            <p className="text-muted-foreground mb-1">Context</p>
-            <p className="text-foreground max-w-2xl">{assessment.context}</p>
           </div>
         </div>
 

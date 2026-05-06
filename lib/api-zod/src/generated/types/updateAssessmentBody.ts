@@ -13,7 +13,8 @@ export interface UpdateAssessmentBody {
   subjectRole?: string;
   evaluatorName?: string;
   date?: Date;
-  context?: string;
+  course?: string;
+  province?: string;
   status?: AssessmentStatus;
   overallGrade?: GradeLevel | null;
   strengths?: string;

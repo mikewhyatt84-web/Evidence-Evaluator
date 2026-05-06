@@ -89,17 +89,20 @@ export default function AssessmentReport() {
 
             <div className="grid grid-cols-2 gap-8 mt-8 p-6 bg-gray-50 rounded-lg">
               <div>
-                <div className="text-sm font-medium uppercase tracking-wider text-gray-500 mb-1">Subject</div>
+                <div className="text-sm font-medium uppercase tracking-wider text-gray-500 mb-1">Learning Facilitator / Coach Developer</div>
                 <div className="text-lg font-medium">{assessment.subjectName}</div>
-                <div className="text-gray-600">{assessment.subjectRole}</div>
               </div>
               <div>
-                <div className="text-sm font-medium uppercase tracking-wider text-gray-500 mb-1">Evaluator</div>
+                <div className="text-sm font-medium uppercase tracking-wider text-gray-500 mb-1">Master Coach Developer</div>
                 <div className="text-lg font-medium">{assessment.evaluatorName}</div>
               </div>
-              <div className="col-span-2">
-                <div className="text-sm font-medium uppercase tracking-wider text-gray-500 mb-1">Context</div>
-                <div className="text-gray-800 leading-relaxed">{assessment.context || "No context provided."}</div>
+              <div>
+                <div className="text-sm font-medium uppercase tracking-wider text-gray-500 mb-1">Course</div>
+                <div className="text-gray-800">{assessment.course || "—"}</div>
+              </div>
+              <div>
+                <div className="text-sm font-medium uppercase tracking-wider text-gray-500 mb-1">Province</div>
+                <div className="text-gray-800">{assessment.province || "—"}</div>
               </div>
             </div>
           </div>

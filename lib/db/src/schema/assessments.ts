@@ -12,6 +12,8 @@ export const assessmentsTable = pgTable("assessments", {
   status: varchar("status", { length: 16 }).notNull().default("draft"),
   date: text("date").notNull(),
   context: text("context").notNull().default(""),
+  course: text("course").notNull().default(""),
+  province: text("province").notNull().default(""),
   overallGrade: varchar("overall_grade", { length: 32 }),
   strengths: text("strengths").notNull().default(""),
   areasForImprovement: text("areas_for_improvement").notNull().default(""),
