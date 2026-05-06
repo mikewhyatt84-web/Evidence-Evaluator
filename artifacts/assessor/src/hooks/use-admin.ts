@@ -173,6 +173,20 @@ export function useUsersByRole(roles: UserRole[]) {
   });
 }
 
+export function useDeleteUser() {
+  const { getToken } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const token = await getToken();
+      return api<void>(`/admin/users/${id}`, token, { method: "DELETE" });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin", "users"] });
+    },
+  });
+}
+
 export function useCreateUser() {
   const { getToken } = useAuth();
   const qc = useQueryClient();

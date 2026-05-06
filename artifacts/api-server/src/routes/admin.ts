@@ -202,6 +202,47 @@ router.post("/admin/assignments", async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
+// DELETE /admin/users/:id
+// Removes the user record. Their assessments are orphaned (ownerId → null).
+// Blocked if: deleting yourself, or deleting the last admin.
+// ---------------------------------------------------------------------------
+router.delete("/admin/users/:id", async (req, res) => {
+  const id = String(req.params.id);
+
+  if (id === req.userId) {
+    res.status(400).json({ error: "You cannot delete your own account" });
+    return;
+  }
+
+  const [target] = await db.select().from(usersTable).where(eq(usersTable.id, id));
+  if (!target) {
+    res.status(404).json({ error: "User not found" });
+    return;
+  }
+
+  if (target.isAdmin) {
+    const adminCount = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(usersTable)
+      .where(eq(usersTable.isAdmin, true));
+    if ((adminCount[0]?.count ?? 0) <= 1) {
+      res.status(400).json({ error: "Cannot delete the last admin" });
+      return;
+    }
+  }
+
+  // Orphan their assessments so data isn't lost
+  await db
+    .update(assessmentsTable)
+    .set({ ownerId: null, updatedAt: new Date() })
+    .where(eq(assessmentsTable.ownerId, id));
+
+  await db.delete(usersTable).where(eq(usersTable.id, id));
+
+  res.status(204).end();
+});
+
+// ---------------------------------------------------------------------------
 // PATCH /admin/users/:id  — update isAdmin flag
 // ---------------------------------------------------------------------------
 router.patch("/admin/users/:id", async (req, res) => {

@@ -12,6 +12,7 @@ import {
   Loader2,
   AlertCircle,
   UserPlus,
+  Trash2,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -74,6 +75,7 @@ import {
   useReassignAssessment,
   useBulkReassignAssessments,
   useCreateUser,
+  useDeleteUser,
   type AdminUser,
   type UserRole,
 } from "@/hooks/use-admin";
@@ -292,11 +294,13 @@ export default function AdminUsersPage() {
   const updateUser = useUpdateAdminUser();
   const reassign = useReassignAssessment();
   const bulkReassign = useBulkReassignAssessments();
+  const deleteUser = useDeleteUser();
 
   const [roleConfirm, setRoleConfirm] = useState<{
     user: AdminUser;
     nextIsAdmin: boolean;
   } | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState<AdminUser | null>(null);
   const [reassignTarget, setReassignTarget] = useState<AdminUser | null>(null);
   const [reassignTo, setReassignTo] = useState<string>("__unassigned__");
   const [orphanReassignOpen, setOrphanReassignOpen] = useState(false);
@@ -312,6 +316,23 @@ export default function AdminUsersPage() {
     setLocation("/dashboard");
     return null;
   }
+
+  const confirmDelete = () => {
+    if (!deleteConfirm) return;
+    deleteUser.mutate(deleteConfirm.id, {
+      onSuccess: () => {
+        toast({
+          title: "User removed",
+          description: `${userLabel(deleteConfirm)} has been removed.${deleteConfirm.assessmentCount > 0 ? ` Their ${deleteConfirm.assessmentCount} assessment${deleteConfirm.assessmentCount === 1 ? " is" : "s are"} now unassigned.` : ""}`,
+        });
+        setDeleteConfirm(null);
+      },
+      onError: (err: Error) => {
+        toast({ title: "Could not remove user", description: err.message, variant: "destructive" });
+        setDeleteConfirm(null);
+      },
+    });
+  };
 
   const handleToggleRole = (target: AdminUser) => {
     setRoleConfirm({ user: target, nextIsAdmin: !target.isAdmin });
@@ -664,6 +685,17 @@ export default function AdminUsersPage() {
                                 </>
                               )}
                             </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="gap-1.5 text-destructive hover:text-destructive hover:bg-destructive/10"
+                              disabled={isSelf}
+                              onClick={() => setDeleteConfirm(u)}
+                              data-testid={`btn-delete-${u.id}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              Delete
+                            </Button>
                           </div>
                         </TableCell>
                       </TableRow>
@@ -721,6 +753,46 @@ export default function AdminUsersPage() {
                 "Promote"
               ) : (
                 "Remove role"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Delete confirmation */}
+      <AlertDialog
+        open={!!deleteConfirm}
+        onOpenChange={(open) => !open && setDeleteConfirm(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove {userLabel(deleteConfirm)}?</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2">
+                <p>
+                  This will permanently remove <strong>{userLabel(deleteConfirm)}</strong> from the system.
+                  They will no longer be able to sign in.
+                </p>
+                {(deleteConfirm?.assessmentCount ?? 0) > 0 && (
+                  <p className="text-amber-700 font-medium">
+                    Their {deleteConfirm!.assessmentCount} assessment{deleteConfirm!.assessmentCount === 1 ? "" : "s"} will
+                    become unassigned and can be reassigned from this page.
+                  </p>
+                )}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteUser.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); confirmDelete(); }}
+              disabled={deleteUser.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteUser.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                "Remove user"
               )}
             </AlertDialogAction>
           </AlertDialogFooter>
