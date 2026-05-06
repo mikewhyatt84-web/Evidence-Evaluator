@@ -293,7 +293,7 @@ function CriterionEditor({
   );
 }
 
-/* ---- Rubric skill card (one grade per skill, rubric rows for reference) ---- */
+/* ---- Rubric skill card — grade picker + description preview + evidence ---- */
 function RubricSkillCard({
   criteria,
   gradingLevels,
@@ -346,78 +346,68 @@ function RubricSkillCard({
     }
   };
 
-  return (
-    <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden mb-4">
-      {/* Rubric rows — click to select grade */}
-      <div className="divide-y divide-border/40">
-        {gradingLevels.map((level) => {
-          const criterion = byLevel.get(level);
-          const isSelected = grade === level;
-          return (
-            <button
-              key={level}
-              type="button"
-              onClick={() => handleGradeSelect(level)}
-              className={`w-full flex text-left transition-all ${
-                isSelected
-                  ? "bg-primary/5 border-l-[3px] border-l-primary"
-                  : "hover:bg-muted/30 border-l-[3px] border-l-transparent"
-              }`}
-            >
-              <div
-                className={`w-44 shrink-0 px-3 py-3 flex items-center gap-2 ${
-                  isSelected ? "text-primary" : "text-foreground/60"
-                }`}
-              >
-                {isSelected ? (
-                  <Check className="h-4 w-4 shrink-0" />
-                ) : (
-                  <span className="h-4 w-4 shrink-0 rounded-full border border-current opacity-30" />
-                )}
-                <span className="text-sm font-semibold">{level}</span>
-              </div>
-              <div className="flex-1 px-3 py-3 text-sm text-muted-foreground leading-relaxed">
-                {criterion?.descriptor || (
-                  <span className="italic opacity-40">No description</span>
-                )}
-              </div>
-            </button>
-          );
-        })}
-      </div>
+  const selectedDescriptor = grade ? (byLevel.get(grade)?.descriptor ?? "") : "";
 
-      {/* Evidence + Feedback */}
-      <div className="p-5 space-y-4 border-t border-border bg-muted/5">
+  return (
+    <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden mb-4 p-5 space-y-4">
+      {/* Grade picker — one pill per level */}
+      <div className="space-y-2">
         <div className="flex items-center justify-between">
-          {grade ? (
-            <Badge variant="outline" className="text-primary border-primary/40 bg-primary/5">
-              {grade}
-            </Badge>
-          ) : (
-            <span className="text-xs text-muted-foreground italic">Click a level above to select a grade</span>
-          )}
+          <Label className="text-sm font-medium">Grade</Label>
           {isSaving && <Save className="h-4 w-4 text-muted-foreground animate-pulse" />}
         </div>
-        <div className="space-y-2">
-          <Label className="text-sm font-medium">Evidence Captured</Label>
-          <Textarea
-            placeholder="Record specific observations, quotes, and facts..."
-            className="min-h-[100px] resize-y bg-background font-sans text-base leading-relaxed p-3"
-            value={evidence}
-            onChange={(e) => setEvidence(e.target.value)}
-            onBlur={handleBlur}
-          />
+        <div className="flex flex-wrap gap-2">
+          {gradingLevels.map((level) => {
+            const isSelected = grade === level;
+            return (
+              <button
+                key={level}
+                type="button"
+                onClick={() => handleGradeSelect(level)}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium border transition-all ${
+                  isSelected
+                    ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                    : "bg-background text-foreground/70 border-border hover:border-primary/50 hover:text-primary"
+                }`}
+              >
+                {isSelected && <Check className="h-3.5 w-3.5 shrink-0" />}
+                {level}
+              </button>
+            );
+          })}
         </div>
-        <div className="space-y-2">
-          <Label className="text-sm font-medium">Feedback / Next Steps</Label>
-          <Textarea
-            placeholder="Actionable feedback for the subject..."
-            className="min-h-[80px] resize-y bg-background font-sans text-base leading-relaxed p-3"
-            value={feedback}
-            onChange={(e) => setFeedback(e.target.value)}
-            onBlur={handleBlur}
-          />
+      </div>
+
+      {/* Description for the selected grade */}
+      {selectedDescriptor && (
+        <div className="rounded-lg bg-primary/5 border border-primary/20 px-4 py-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary mb-1">{grade}</p>
+          <p className="text-sm text-foreground/80 leading-relaxed">{selectedDescriptor}</p>
         </div>
+      )}
+
+      {/* Evidence */}
+      <div className="space-y-2">
+        <Label className="text-sm font-medium">Evidence Captured</Label>
+        <Textarea
+          placeholder="Record specific observations, quotes, and facts..."
+          className="min-h-[100px] resize-y bg-muted/10 font-sans text-base leading-relaxed p-4"
+          value={evidence}
+          onChange={(e) => setEvidence(e.target.value)}
+          onBlur={handleBlur}
+        />
+      </div>
+
+      {/* Feedback */}
+      <div className="space-y-2">
+        <Label className="text-sm font-medium">Feedback / Next Steps</Label>
+        <Textarea
+          placeholder="Actionable feedback for the subject..."
+          className="min-h-[80px] resize-y bg-muted/10 font-sans text-base leading-relaxed p-4"
+          value={feedback}
+          onChange={(e) => setFeedback(e.target.value)}
+          onBlur={handleBlur}
+        />
       </div>
     </div>
   );
