@@ -1,4 +1,4 @@
-modules = ["nodejs-24"]
+modules = ["nodejs-24", "postgresql-16"]
 
 [deployment]
 router = "application"
@@ -42,3 +42,6 @@ VITE_CLERK_PUBLISHABLE_KEY = "pk_test_c291bmQtbWFrby0yOS5jbGVyay5hY2NvdW50cy5kZX
 SMTP_HOST = "smtp.gmail.com"
 SMTP_PORT = "587"
 SMTP_SECURE = "false"
+
+[nix]
+channel = "stable-25_05"
