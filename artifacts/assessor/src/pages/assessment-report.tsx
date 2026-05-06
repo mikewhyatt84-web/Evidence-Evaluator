@@ -10,10 +10,10 @@ function ReportGradeBadge({ grade, large = false }: { grade?: GradeLevel | null,
   if (!grade) return <span className="text-gray-500 italic">Not Assigned</span>;
   
   const config = {
-    outstanding: { label: "Outstanding", color: "text-emerald-700 bg-emerald-50 border border-emerald-200" },
-    good: { label: "Good", color: "text-blue-700 bg-blue-50 border border-blue-200" },
-    requires_improvement: { label: "Requires Improvement", color: "text-amber-700 bg-amber-50 border border-amber-200" },
-    inadequate: { label: "Inadequate", color: "text-red-700 bg-red-50 border border-red-200" },
+    outstanding: { label: "Highly Proficient", color: "text-emerald-700 bg-emerald-50 border border-emerald-200" },
+    good: { label: "Competent", color: "text-blue-700 bg-blue-50 border border-blue-200" },
+    requires_improvement: { label: "Developing", color: "text-amber-700 bg-amber-50 border border-amber-200" },
+    inadequate: { label: "No Evidence", color: "text-red-700 bg-red-50 border border-red-200" },
     not_assessed: { label: "Not Assessed", color: "text-gray-700 bg-gray-50 border border-gray-200" },
   };
 

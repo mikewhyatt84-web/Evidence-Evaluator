@@ -47,24 +47,37 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 
+const CRITERION_GRADE_CONFIG: Record<GradeLevel, { label: string; active: string; hover: string }> = {
+  outstanding: { label: "Outstanding", active: "bg-emerald-100 text-emerald-800 border-emerald-500", hover: "hover:bg-emerald-50 hover:border-emerald-200" },
+  good: { label: "Good", active: "bg-blue-100 text-blue-800 border-blue-500", hover: "hover:bg-blue-50 hover:border-blue-200" },
+  requires_improvement: { label: "Requires Improvement", active: "bg-amber-100 text-amber-800 border-amber-500", hover: "hover:bg-amber-50 hover:border-amber-200" },
+  inadequate: { label: "Inadequate", active: "bg-red-100 text-red-800 border-red-500", hover: "hover:bg-red-50 hover:border-red-200" },
+  not_assessed: { label: "N/A", active: "bg-gray-100 text-gray-800 border-gray-500", hover: "hover:bg-gray-50 hover:border-gray-200" },
+};
+
+const OVERALL_GRADE_CONFIG: Partial<Record<GradeLevel, { label: string; active: string; hover: string }>> = {
+  outstanding: { label: "Highly Proficient", active: "bg-emerald-100 text-emerald-800 border-emerald-500", hover: "hover:bg-emerald-50 hover:border-emerald-200" },
+  good: { label: "Competent", active: "bg-blue-100 text-blue-800 border-blue-500", hover: "hover:bg-blue-50 hover:border-blue-200" },
+  requires_improvement: { label: "Developing", active: "bg-amber-100 text-amber-800 border-amber-500", hover: "hover:bg-amber-50 hover:border-amber-200" },
+  inadequate: { label: "No Evidence", active: "bg-red-100 text-red-800 border-red-500", hover: "hover:bg-red-50 hover:border-red-200" },
+};
+
+const OVERALL_GRADE_ORDER: GradeLevel[] = ["outstanding", "good", "requires_improvement", "inadequate"] as GradeLevel[];
+
 function GradePill({ 
   value, 
   current, 
-  onClick 
+  onClick,
+  config = CRITERION_GRADE_CONFIG,
 }: { 
   value: GradeLevel; 
   current?: GradeLevel | null; 
   onClick: (val: GradeLevel) => void;
+  config?: Partial<Record<GradeLevel, { label: string; active: string; hover: string }>>;
 }) {
-  const config = {
-    outstanding: { label: "Outstanding", active: "bg-emerald-100 text-emerald-800 border-emerald-500", hover: "hover:bg-emerald-50 hover:border-emerald-200" },
-    good: { label: "Good", active: "bg-blue-100 text-blue-800 border-blue-500", hover: "hover:bg-blue-50 hover:border-blue-200" },
-    requires_improvement: { label: "Requires Improvement", active: "bg-amber-100 text-amber-800 border-amber-500", hover: "hover:bg-amber-50 hover:border-amber-200" },
-    inadequate: { label: "Inadequate", active: "bg-red-100 text-red-800 border-red-500", hover: "hover:bg-red-50 hover:border-red-200" },
-    not_assessed: { label: "N/A", active: "bg-gray-100 text-gray-800 border-gray-500", hover: "hover:bg-gray-50 hover:border-gray-200" },
-  };
-
-  const { label, active, hover } = config[value];
+  const entry = config[value];
+  if (!entry) return null;
+  const { label, active, hover } = entry;
   const isActive = current === value;
 
   return (
@@ -439,19 +452,20 @@ export default function AssessmentEditor() {
 
         {/* Overall Section */}
         <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden mt-12">
-          <div className="p-6 bg-primary text-primary-foreground border-b border-primary-border">
-            <h2 className="text-2xl font-serif font-bold">Overall Evaluation</h2>
+          <div className="p-6 bg-primary border-b border-primary/80">
+            <h2 className="text-2xl font-serif font-bold text-white">Overall Evaluation</h2>
           </div>
           <div className="p-6 space-y-8">
             <div className="space-y-3">
               <Label className="text-base font-serif">Overall Grade</Label>
               <div className="flex flex-wrap gap-2">
-                {(Object.values(GradeLevel) as GradeLevel[]).map((val) => (
+                {OVERALL_GRADE_ORDER.map((val) => (
                   <GradePill 
                     key={val} 
                     value={val} 
                     current={overallGrade} 
-                    onClick={handleOverallGradeChange} 
+                    onClick={handleOverallGradeChange}
+                    config={OVERALL_GRADE_CONFIG}
                   />
                 ))}
               </div>
