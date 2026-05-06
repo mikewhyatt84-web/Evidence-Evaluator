@@ -28,6 +28,8 @@ import AssessmentEditor from "@/pages/assessment-editor";
 import AssessmentReport from "@/pages/assessment-report";
 import FrameworksPage from "@/pages/frameworks";
 import AdminUsersPage from "@/pages/admin-users";
+import NotInvited from "@/pages/not-invited";
+import { useMe, NotInvitedError } from "@/hooks/use-me";
 
 const queryClient = new QueryClient();
 
@@ -133,10 +135,19 @@ function HomeRoute() {
   );
 }
 
+function InviteCheck({ children }: { children: React.ReactNode }) {
+  const { error, isLoading } = useMe();
+  if (isLoading) return null;
+  if (error instanceof NotInvitedError) return <NotInvited />;
+  return <>{children}</>;
+}
+
 function AuthGate({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <Show when="signed-in">{children}</Show>
+      <Show when="signed-in">
+        <InviteCheck>{children}</InviteCheck>
+      </Show>
       <Show when="signed-out">
         <Redirect to="/sign-in" />
       </Show>

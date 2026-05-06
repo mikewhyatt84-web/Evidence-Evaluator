@@ -80,11 +80,20 @@ async function ensureUser(userId: string): Promise<{
     }
   }
 
-  // No pre-created profile — create a fresh record.
+  // No pre-created profile found.
+  // Check if this should be the bootstrap admin (first ever user) or a
+  // known admin email — if so, create the record and allow access.
   const totalRows = await db.select({ count: sql<number>`count(*)::int` }).from(usersTable);
   const isFirst = (totalRows[0]?.count ?? 0) === 0;
   const emailIsAdmin = email ? ADMIN_EMAILS.includes(email.toLowerCase()) : false;
   const isAdmin = isFirst || emailIsAdmin;
+
+  if (!isAdmin) {
+    // Closed registration: only pre-created users and admin-email users may sign in.
+    const err = new Error("not_invited") as Error & { code: string };
+    err.code = "not_invited";
+    throw err;
+  }
 
   await db
     .insert(usersTable)
@@ -115,6 +124,13 @@ export async function requireAuth(
     req.isAdmin = meta.isAdmin;
     next();
   } catch (err) {
+    if ((err as { code?: string }).code === "not_invited") {
+      res.status(403).json({
+        error: "not_invited",
+        message: "Your email address has not been added to this system. Contact your administrator to request access.",
+      });
+      return;
+    }
     req.log?.error({ err }, "auth middleware failed");
     res.status(500).json({ error: "auth_failure" });
   }

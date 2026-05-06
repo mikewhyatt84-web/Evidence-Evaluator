@@ -8,11 +8,19 @@ export type Me = {
   isAdmin: boolean;
 };
 
+export class NotInvitedError extends Error {
+  readonly code = "not_invited";
+  constructor() {
+    super("not_invited");
+    this.name = "NotInvitedError";
+  }
+}
+
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 export function useMe() {
   const { getToken } = useAuth();
-  return useQuery<Me>({
+  return useQuery<Me, Error>({
     queryKey: ["me"],
     queryFn: async () => {
       const token = await getToken();
@@ -20,8 +28,16 @@ export function useMe() {
         credentials: "same-origin",
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });
+      if (res.status === 403) {
+        const data = await res.json().catch(() => ({}));
+        if (data?.error === "not_invited") throw new NotInvitedError();
+      }
       if (!res.ok) throw new Error("Failed to load user");
       return (await res.json()) as Me;
+    },
+    retry: (failureCount, error) => {
+      if (error instanceof NotInvitedError) return false;
+      return failureCount < 3;
     },
     staleTime: 60_000,
   });
