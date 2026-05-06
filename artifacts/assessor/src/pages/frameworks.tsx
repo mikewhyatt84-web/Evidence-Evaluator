@@ -24,11 +24,29 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 
+const ROLE_OPTIONS = [
+  "Leader",
+  "Manager",
+  "Technician",
+  "Teacher - Field",
+  "Teacher - Classroom",
+  "Mentor",
+  "Assessor",
+];
+
 interface DraftCriterion {
   name: string;
+  skill: string;
   descriptor: string;
 }
 
@@ -43,8 +61,9 @@ export default function FrameworksPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [role, setRole] = useState("");
   const [criteria, setCriteria] = useState<DraftCriterion[]>([
-    { name: "", descriptor: "" },
+    { name: "", skill: "", descriptor: "" },
   ]);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
@@ -83,35 +102,49 @@ export default function FrameworksPage() {
     setEditingId(null);
     setName("");
     setDescription("");
-    setCriteria([{ name: "", descriptor: "" }]);
+    setRole("");
+    setCriteria([{ name: "", skill: "", descriptor: "" }]);
   };
 
-  const duplicateFrom = (fw: { name: string; description: string; criteria: Array<{ name: string; descriptor: string }> }) => {
+  const duplicateFrom = (fw: {
+    name: string;
+    description: string;
+    role?: string;
+    criteria: Array<{ name: string; skill?: string; descriptor: string }>;
+  }) => {
     setEditingId(null);
     setName(`${fw.name} (copy)`);
     setDescription(fw.description);
+    setRole(fw.role ?? "");
     setCriteria(
       fw.criteria.length > 0
-        ? fw.criteria.map((c) => ({ name: c.name, descriptor: c.descriptor }))
-        : [{ name: "", descriptor: "" }],
+        ? fw.criteria.map((c) => ({ name: c.name, skill: c.skill ?? "", descriptor: c.descriptor }))
+        : [{ name: "", skill: "", descriptor: "" }],
     );
     setOpen(true);
   };
 
-  const editCustom = (fw: { id: string; name: string; description: string; criteria: Array<{ name: string; descriptor: string }> }) => {
+  const editCustom = (fw: {
+    id: string;
+    name: string;
+    description: string;
+    role?: string;
+    criteria: Array<{ name: string; skill?: string; descriptor: string }>;
+  }) => {
     setEditingId(fw.id);
     setName(fw.name);
     setDescription(fw.description);
+    setRole(fw.role ?? "");
     setCriteria(
       fw.criteria.length > 0
-        ? fw.criteria.map((c) => ({ name: c.name, descriptor: c.descriptor }))
-        : [{ name: "", descriptor: "" }],
+        ? fw.criteria.map((c) => ({ name: c.name, skill: c.skill ?? "", descriptor: c.descriptor }))
+        : [{ name: "", skill: "", descriptor: "" }],
     );
     setOpen(true);
   };
 
   const addCriterion = () =>
-    setCriteria((prev) => [...prev, { name: "", descriptor: "" }]);
+    setCriteria((prev) => [...prev, { name: "", skill: "", descriptor: "" }]);
 
   const removeCriterion = (i: number) =>
     setCriteria((prev) => prev.filter((_, idx) => idx !== i));
@@ -130,6 +163,7 @@ export default function FrameworksPage() {
     const cleaned = criteria
       .map((c) => ({
         name: c.name.trim(),
+        skill: c.skill.trim(),
         descriptor: c.descriptor.trim(),
         weight: 1,
       }))
@@ -142,6 +176,7 @@ export default function FrameworksPage() {
       const payload = {
         name: trimmedName,
         description: description.trim(),
+        role: role,
         criteria: cleaned,
       };
       if (editingId) {
@@ -202,7 +237,7 @@ export default function FrameworksPage() {
                   <Label htmlFor="fw-name">Name</Label>
                   <Input
                     id="fw-name"
-                    placeholder="e.g. Sales Call Review"
+                    placeholder="e.g. B Diploma On-Field"
                     value={name}
                     onChange={(e: ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
                   />
@@ -211,11 +246,24 @@ export default function FrameworksPage() {
                   <Label htmlFor="fw-desc">Description</Label>
                   <Textarea
                     id="fw-desc"
-                    placeholder="Short summary of what this framework evaluates"
+                    placeholder="Short summary of the role"
                     value={description}
                     onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value)}
                     rows={2}
                   />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="fw-role">Role</Label>
+                  <Select value={role} onValueChange={setRole}>
+                    <SelectTrigger id="fw-role" className="w-full">
+                      <SelectValue placeholder="Select a role" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ROLE_OPTIONS.map((r) => (
+                        <SelectItem key={r} value={r}>{r}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -259,11 +307,18 @@ export default function FrameworksPage() {
                           </Button>
                         )}
                       </div>
+                      <Input
+                        placeholder="e.g. Communication: Listening"
+                        value={c.skill}
+                        onChange={(e: ChangeEvent<HTMLInputElement>) => updateCriterion(i, "skill", e.target.value)}
+                        className="ml-7"
+                      />
                       <Textarea
                         placeholder="What strong evidence looks like (descriptor)"
                         value={c.descriptor}
                         onChange={(e: ChangeEvent<HTMLTextAreaElement>) => updateCriterion(i, "descriptor", e.target.value)}
                         rows={2}
+                        className="ml-7"
                       />
                     </div>
                   ))}
@@ -314,6 +369,11 @@ export default function FrameworksPage() {
                           <Lock className="h-3 w-3" /> Built-in
                         </Badge>
                       )}
+                      {fw.role && (
+                        <Badge variant="outline" className="gap-1 border-primary/40 bg-primary/5 text-primary">
+                          {fw.role}
+                        </Badge>
+                      )}
                     </CardTitle>
                     <CardDescription>{fw.description}</CardDescription>
                   </div>
@@ -353,7 +413,7 @@ export default function FrameworksPage() {
                 <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1 text-sm">
                   {fw.criteria.map((c, idx) => (
                     <li key={idx} className="text-foreground/80">
-                      • {c.name}
+                      • {c.name}{c.skill ? <span className="text-muted-foreground ml-1">— {c.skill}</span> : null}
                     </li>
                   ))}
                 </ul>

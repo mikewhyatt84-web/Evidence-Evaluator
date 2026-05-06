@@ -316,6 +316,9 @@ components:
           type: string
         description:
           type: string
+        role:
+          type: string
+          description: Role category for this framework
         isCustom:
           type: boolean
         criteria:
@@ -329,6 +332,9 @@ components:
       properties:
         name:
           type: string
+        skill:
+          type: string
+          description: Skill grouping for this criterion
         descriptor:
           type: string
           description: What strong evidence looks like
@@ -344,6 +350,9 @@ components:
           minLength: 1
         description:
           type: string
+        role:
+          type: string
+          description: Role category for this framework
         criteria:
           type: array
           minItems: 1

@@ -8,6 +8,8 @@
 
 export interface FrameworkCriterion {
   name: string;
+  /** Skill grouping for this criterion */
+  skill?: string;
   /** What strong evidence looks like */
   descriptor: string;
   weight: number;

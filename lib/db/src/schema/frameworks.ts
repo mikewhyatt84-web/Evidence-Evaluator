@@ -5,6 +5,7 @@ export const customFrameworksTable = pgTable("custom_frameworks", {
   id: varchar("id", { length: 32 }).primaryKey(),
   name: text("name").notNull(),
   description: text("description").notNull().default(""),
+  role: text("role").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -14,6 +15,7 @@ export const customFrameworkCriteriaTable = pgTable("custom_framework_criteria",
     .notNull()
     .references(() => customFrameworksTable.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
+  skill: text("skill").notNull().default(""),
   descriptor: text("descriptor").notNull().default(""),
   weight: real("weight").notNull().default(1),
   order: integer("order").notNull().default(0),

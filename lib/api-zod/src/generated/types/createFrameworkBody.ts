@@ -11,6 +11,8 @@ export interface CreateFrameworkBody {
   /** @minLength 1 */
   name: string;
   description: string;
+  /** Role category for this framework */
+  role?: string;
   /** @minItems 1 */
   criteria: FrameworkCriterion[];
 }

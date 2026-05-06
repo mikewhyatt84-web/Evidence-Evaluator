@@ -11,6 +11,8 @@ export interface Framework {
   id: string;
   name: string;
   description: string;
+  /** Role category for this framework */
+  role?: string;
   isCustom: boolean;
   criteria: FrameworkCriterion[];
 }

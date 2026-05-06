@@ -21,15 +21,21 @@ router.post("/frameworks", requireAdmin, async (req, res) => {
     res.status(400).json({ error: "invalid_body", details: parsed.error.flatten() });
     return;
   }
-  const { name, description, criteria } = parsed.data;
+  const { name, description, role, criteria } = parsed.data;
   const id = newId();
   await db.transaction(async (tx) => {
-    await tx.insert(customFrameworksTable).values({ id, name, description: description ?? "" });
+    await tx.insert(customFrameworksTable).values({
+      id,
+      name,
+      description: description ?? "",
+      role: role ?? "",
+    });
     await tx.insert(customFrameworkCriteriaTable).values(
       criteria.map((c, i) => ({
         id: newId(),
         frameworkId: id,
         name: c.name,
+        skill: c.skill ?? "",
         descriptor: c.descriptor ?? "",
         weight: c.weight ?? 1,
         order: i,
@@ -40,9 +46,11 @@ router.post("/frameworks", requireAdmin, async (req, res) => {
     id,
     name,
     description: description ?? "",
+    role: role ?? "",
     isCustom: true,
     criteria: criteria.map((c) => ({
       name: c.name,
+      skill: c.skill ?? "",
       descriptor: c.descriptor ?? "",
       weight: c.weight ?? 1,
     })),
@@ -67,11 +75,11 @@ router.put("/frameworks/:id", requireAdmin, async (req, res) => {
     res.status(404).json({ error: "not_found" });
     return;
   }
-  const { name, description, criteria } = parsed.data;
+  const { name, description, role, criteria } = parsed.data;
   await db.transaction(async (tx) => {
     await tx
       .update(customFrameworksTable)
-      .set({ name, description: description ?? "" })
+      .set({ name, description: description ?? "", role: role ?? "" })
       .where(eq(customFrameworksTable.id, id));
     await tx
       .delete(customFrameworkCriteriaTable)
@@ -81,6 +89,7 @@ router.put("/frameworks/:id", requireAdmin, async (req, res) => {
         id: newId(),
         frameworkId: id,
         name: c.name,
+        skill: c.skill ?? "",
         descriptor: c.descriptor ?? "",
         weight: c.weight ?? 1,
         order: i,
@@ -91,9 +100,11 @@ router.put("/frameworks/:id", requireAdmin, async (req, res) => {
     id,
     name,
     description: description ?? "",
+    role: role ?? "",
     isCustom: true,
     criteria: criteria.map((c) => ({
       name: c.name,
+      skill: c.skill ?? "",
       descriptor: c.descriptor ?? "",
       weight: c.weight ?? 1,
     })),

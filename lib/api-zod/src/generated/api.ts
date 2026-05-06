@@ -21,10 +21,15 @@ export const ListFrameworksResponseItem = zod.object({
   id: zod.string(),
   name: zod.string(),
   description: zod.string(),
+  role: zod.string().optional().describe("Role category for this framework"),
   isCustom: zod.boolean(),
   criteria: zod.array(
     zod.object({
       name: zod.string(),
+      skill: zod
+        .string()
+        .optional()
+        .describe("Skill grouping for this criterion"),
       descriptor: zod.string().describe("What strong evidence looks like"),
       weight: zod.number(),
     }),
@@ -39,10 +44,15 @@ export const ListFrameworksResponse = zod.array(ListFrameworksResponseItem);
 export const CreateFrameworkBody = zod.object({
   name: zod.string().min(1),
   description: zod.string(),
+  role: zod.string().optional().describe("Role category for this framework"),
   criteria: zod
     .array(
       zod.object({
         name: zod.string(),
+        skill: zod
+          .string()
+          .optional()
+          .describe("Skill grouping for this criterion"),
         descriptor: zod.string().describe("What strong evidence looks like"),
         weight: zod.number(),
       }),
@@ -60,10 +70,15 @@ export const UpdateFrameworkParams = zod.object({
 export const UpdateFrameworkBody = zod.object({
   name: zod.string().min(1),
   description: zod.string(),
+  role: zod.string().optional().describe("Role category for this framework"),
   criteria: zod
     .array(
       zod.object({
         name: zod.string(),
+        skill: zod
+          .string()
+          .optional()
+          .describe("Skill grouping for this criterion"),
         descriptor: zod.string().describe("What strong evidence looks like"),
         weight: zod.number(),
       }),
@@ -75,10 +90,15 @@ export const UpdateFrameworkResponse = zod.object({
   id: zod.string(),
   name: zod.string(),
   description: zod.string(),
+  role: zod.string().optional().describe("Role category for this framework"),
   isCustom: zod.boolean(),
   criteria: zod.array(
     zod.object({
       name: zod.string(),
+      skill: zod
+        .string()
+        .optional()
+        .describe("Skill grouping for this criterion"),
       descriptor: zod.string().describe("What strong evidence looks like"),
       weight: zod.number(),
     }),
