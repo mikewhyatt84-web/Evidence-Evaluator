@@ -113,14 +113,14 @@ function GradeDropdown({
 }) {
   return (
     <Select
-      value={value ?? ""}
-      onValueChange={(v) => onChange(v === "" ? null : v)}
+      value={value ?? "__none__"}
+      onValueChange={(v) => onChange(v === "__none__" ? null : v)}
     >
       <SelectTrigger className="w-56">
         <SelectValue placeholder="Select level…" />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="">— Not rated —</SelectItem>
+        <SelectItem value="__none__">— Not rated —</SelectItem>
         {gradingLevels.map((l) => (
           <SelectItem key={l} value={l}>{l}</SelectItem>
         ))}
