@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import { getAuth } from "@clerk/express";
 import { createClerkClient } from "@clerk/express";
-import { db, usersTable } from "@workspace/db";
+import { db, usersTable, assessmentsTable } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
 
 const clerkClient = createClerkClient({
@@ -43,6 +43,7 @@ async function ensureUser(userId: string): Promise<{
     };
   }
 
+  // Fetch Clerk user details so we can match against pre-created profiles.
   let email: string | null = null;
   let name: string | null = null;
   try {
@@ -54,6 +55,32 @@ async function ensureUser(userId: string): Promise<{
     // best-effort
   }
 
+  // Check for a pre-created profile with the same email (created by an admin
+  // before this user had a Clerk account).  If found, re-key that record to
+  // the real Clerk userId so all role/assignment data is preserved.
+  if (email) {
+    const preCreated = await db.query.usersTable.findFirst({
+      where: eq(usersTable.email, email),
+    });
+    if (preCreated && preCreated.id !== userId) {
+      const oldId = preCreated.id;
+      // Update the primary key to the Clerk user ID.
+      await db.update(usersTable).set({ id: userId }).where(eq(usersTable.id, oldId));
+      // Reassign any assessments that were owned by the old placeholder ID.
+      await db
+        .update(assessmentsTable)
+        .set({ ownerId: userId })
+        .where(eq(assessmentsTable.ownerId, oldId));
+      return {
+        isAdmin: preCreated.isAdmin,
+        email: preCreated.email,
+        name: preCreated.name,
+        role: preCreated.role ?? null,
+      };
+    }
+  }
+
+  // No pre-created profile — create a fresh record.
   const totalRows = await db.select({ count: sql<number>`count(*)::int` }).from(usersTable);
   const isFirst = (totalRows[0]?.count ?? 0) === 0;
   const emailIsAdmin = email ? ADMIN_EMAILS.includes(email.toLowerCase()) : false;

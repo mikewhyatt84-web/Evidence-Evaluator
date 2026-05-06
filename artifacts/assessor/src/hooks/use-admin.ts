@@ -19,6 +19,7 @@ export type AdminUser = {
   assessmentCount: number;
   draftCount: number;
   completeCount: number;
+  invitationSent?: boolean;
 };
 
 export type CreateUserInput = {

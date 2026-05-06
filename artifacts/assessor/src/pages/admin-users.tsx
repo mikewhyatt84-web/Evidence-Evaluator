@@ -158,7 +158,9 @@ function AddUserCard() {
         onSuccess: (created) => {
           toast({
             title: "User added",
-            description: `${created.name ?? created.email} has been added as ${roleLabel(created.role, created.isAdmin)}.`,
+            description: created.invitationSent
+              ? `Invitation email sent to ${created.email}. They can follow the link to set up their account.`
+              : `${created.name ?? created.email} has been added as ${roleLabel(created.role, created.isAdmin)}. No invitation could be sent — they can sign up at the app using this email address.`,
           });
           setForm(EMPTY_FORM);
           setErrors({});
@@ -182,7 +184,7 @@ function AddUserCard() {
           Add user
         </CardTitle>
         <CardDescription>
-          Manually create a user record and assign them a role in the system.
+          Create a profile and assign a role. An invitation email will be sent so they can set up their login.
         </CardDescription>
       </CardHeader>
       <CardContent>

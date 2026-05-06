@@ -4,6 +4,11 @@ import { db, usersTable, assessmentsTable, coachingAssignmentsTable } from "@wor
 import { eq, sql, desc, asc, or } from "drizzle-orm";
 import { requireAuth, requireAdmin } from "../middlewares/auth";
 import { newId } from "../lib/ids";
+import { createClerkClient } from "@clerk/express";
+
+const clerkClient = createClerkClient({
+  secretKey: process.env.CLERK_SECRET_KEY ?? "",
+});
 
 const router: IRouter = Router();
 
@@ -119,6 +124,21 @@ router.post("/admin/users", async (req, res) => {
     .values({ id, email, name, role, isAdmin })
     .returning();
 
+  // Send a Clerk invitation so the user can set up their account.
+  // This is fire-and-forget — a failed invitation doesn't fail the request.
+  let invitationSent = false;
+  try {
+    const domains = (process.env.REPLIT_DOMAINS ?? "").split(",").map((d) => d.trim()).filter(Boolean);
+    const redirectUrl = domains[0] ? `https://${domains[0]}/dashboard` : undefined;
+    await clerkClient.invitations.createInvitation({
+      emailAddress: email,
+      ...(redirectUrl ? { redirectUrl } : {}),
+    });
+    invitationSent = true;
+  } catch (err) {
+    req.log?.warn({ err, email }, "Clerk invitation could not be sent");
+  }
+
   res.status(201).json({
     id: created.id,
     email: created.email,
@@ -126,6 +146,7 @@ router.post("/admin/users", async (req, res) => {
     role: created.role,
     isAdmin: created.isAdmin,
     createdAt: created.createdAt.toISOString(),
+    invitationSent,
   });
 });
 
