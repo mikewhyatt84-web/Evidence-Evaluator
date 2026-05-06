@@ -207,7 +207,7 @@ export default function CreateAssessment() {
                       <FormItem>
                         <FormLabel>Course</FormLabel>
                         <FormControl>
-                          <Input placeholder="e.g. C Licence" {...field} className="bg-muted/30" />
+                          <Input placeholder="e.g. C Diploma" {...field} className="bg-muted/30" />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
