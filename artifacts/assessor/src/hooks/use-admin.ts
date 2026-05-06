@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@clerk/react";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -40,10 +41,17 @@ export type AdminUserAssessment = {
   updatedAt: string;
 };
 
-async function api<T>(path: string, init?: RequestInit): Promise<T> {
+async function api<T>(
+  path: string,
+  token: string | null,
+  init?: RequestInit,
+): Promise<T> {
   const res = await fetch(`${basePath}/api${path}`, {
     credentials: "same-origin",
-    headers: init?.body ? { "Content-Type": "application/json" } : undefined,
+    headers: {
+      ...(init?.body ? { "Content-Type": "application/json" } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
     ...init,
   });
   if (!res.ok) {
@@ -61,20 +69,27 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export function useAdminUsers() {
+  const { getToken } = useAuth();
   return useQuery<AdminUsersResponse>({
     queryKey: ["admin", "users"],
-    queryFn: () => api<AdminUsersResponse>("/admin/users"),
+    queryFn: async () => {
+      const token = await getToken();
+      return api<AdminUsersResponse>("/admin/users", token);
+    },
   });
 }
 
 export function useUpdateAdminUser() {
+  const { getToken } = useAuth();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, isAdmin }: { id: string; isAdmin: boolean }) =>
-      api<AdminUser>(`/admin/users/${id}`, {
+    mutationFn: async ({ id, isAdmin }: { id: string; isAdmin: boolean }) => {
+      const token = await getToken();
+      return api<AdminUser>(`/admin/users/${id}`, token, {
         method: "PATCH",
         body: JSON.stringify({ isAdmin }),
-      }),
+      });
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin", "users"] });
       qc.invalidateQueries({ queryKey: ["me"] });
@@ -83,21 +98,29 @@ export function useUpdateAdminUser() {
 }
 
 export function useUserAssessments(userId: string | null) {
+  const { getToken } = useAuth();
   return useQuery<AdminUserAssessment[]>({
     queryKey: ["admin", "user-assessments", userId],
-    queryFn: () => api<AdminUserAssessment[]>(`/admin/users/${userId}/assessments`),
+    queryFn: async () => {
+      const token = await getToken();
+      return api<AdminUserAssessment[]>(`/admin/users/${userId}/assessments`, token);
+    },
     enabled: !!userId,
   });
 }
 
 export function useReassignAssessment() {
+  const { getToken } = useAuth();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ownerId }: { id: string; ownerId: string | null }) =>
-      api<{ id: string; ownerId: string | null; subjectName: string }>(
+    mutationFn: async ({ id, ownerId }: { id: string; ownerId: string | null }) => {
+      const token = await getToken();
+      return api<{ id: string; ownerId: string | null; subjectName: string }>(
         `/admin/assessments/${id}/reassign`,
+        token,
         { method: "PATCH", body: JSON.stringify({ ownerId }) },
-      ),
+      );
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin", "users"] });
       qc.invalidateQueries({ queryKey: ["admin", "user-assessments"] });
@@ -106,19 +129,22 @@ export function useReassignAssessment() {
 }
 
 export function useBulkReassignAssessments() {
+  const { getToken } = useAuth();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       fromOwnerId,
       toOwnerId,
     }: {
       fromOwnerId: string | null;
       toOwnerId: string | null;
-    }) =>
-      api<{ reassigned: number }>("/admin/assessments/bulk-reassign", {
+    }) => {
+      const token = await getToken();
+      return api<{ reassigned: number }>("/admin/assessments/bulk-reassign", token, {
         method: "POST",
         body: JSON.stringify({ fromOwnerId, toOwnerId }),
-      }),
+      });
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin", "users"] });
       qc.invalidateQueries({ queryKey: ["admin", "user-assessments"] });
@@ -127,13 +153,16 @@ export function useBulkReassignAssessments() {
 }
 
 export function useCreateUser() {
+  const { getToken } = useAuth();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreateUserInput) =>
-      api<AdminUser>("/admin/users", {
+    mutationFn: async (input: CreateUserInput) => {
+      const token = await getToken();
+      return api<AdminUser>("/admin/users", token, {
         method: "POST",
         body: JSON.stringify(input),
-      }),
+      });
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin", "users"] });
     },
