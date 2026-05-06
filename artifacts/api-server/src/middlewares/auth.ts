@@ -19,18 +19,27 @@ declare global {
       userId?: string;
       userEmail?: string | null;
       userName?: string | null;
+      userRole?: string | null;
       isAdmin?: boolean;
     }
   }
 }
 
-async function ensureUser(userId: string): Promise<{ isAdmin: boolean; email: string | null; name: string | null }> {
-  const existing = await db.query.usersTable.findFirst({ where: eq(usersTable.id, userId) });
+async function ensureUser(userId: string): Promise<{
+  isAdmin: boolean;
+  email: string | null;
+  name: string | null;
+  role: string | null;
+}> {
+  const existing = await db.query.usersTable.findFirst({
+    where: eq(usersTable.id, userId),
+  });
   if (existing) {
     return {
       isAdmin: existing.isAdmin,
       email: existing.email,
       name: existing.name,
+      role: existing.role ?? null,
     };
   }
 
@@ -55,10 +64,14 @@ async function ensureUser(userId: string): Promise<{ isAdmin: boolean; email: st
     .values({ id: userId, email, name, isAdmin })
     .onConflictDoNothing();
 
-  return { isAdmin, email, name };
+  return { isAdmin, email, name, role: null };
 }
 
-export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
+export async function requireAuth(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
   const auth = getAuth(req);
   const sessionUserId = (auth?.sessionClaims as { userId?: string } | undefined)?.userId;
   const userId = sessionUserId || auth?.userId;
@@ -71,6 +84,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     req.userId = userId;
     req.userEmail = meta.email;
     req.userName = meta.name;
+    req.userRole = meta.role;
     req.isAdmin = meta.isAdmin;
     next();
   } catch (err) {
@@ -79,8 +93,14 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   }
 }
 
+/**
+ * Requires the authenticated user to have role='admin' OR the legacy is_admin flag.
+ * Must be used after requireAuth.
+ */
 export function requireAdmin(req: Request, res: Response, next: NextFunction): void {
-  if (!req.isAdmin) {
+  const hasRoleAdmin = req.userRole === "admin";
+  const hasLegacyAdmin = req.isAdmin === true;
+  if (!hasRoleAdmin && !hasLegacyAdmin) {
     res.status(403).json({ error: "admin_required" });
     return;
   }

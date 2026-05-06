@@ -1,16 +1,23 @@
 import { Router, type IRouter } from "express";
-import { db, usersTable, assessmentsTable } from "@workspace/db";
-import { eq, sql, desc } from "drizzle-orm";
+import { z } from "zod";
+import { db, usersTable, assessmentsTable, coachingAssignmentsTable } from "@workspace/db";
+import { eq, sql, desc, asc } from "drizzle-orm";
 import { requireAuth, requireAdmin } from "../middlewares/auth";
+import { newId } from "../lib/ids";
 
 const router: IRouter = Router();
 
+// Apply auth + admin guard to every route in this router
 router.use("/admin", requireAuth, requireAdmin);
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
+// ---------------------------------------------------------------------------
+// GET /admin/users
+// Returns all users ordered by role then createdAt, with assessment counts.
+// ---------------------------------------------------------------------------
 router.get("/admin/users", async (_req, res) => {
   const counts = await db
     .select({
@@ -22,7 +29,10 @@ router.get("/admin/users", async (_req, res) => {
     .from(assessmentsTable)
     .groupBy(assessmentsTable.ownerId);
 
-  const countMap = new Map<string | null, { total: number; drafts: number; complete: number }>();
+  const countMap = new Map<
+    string | null,
+    { total: number; drafts: number; complete: number }
+  >();
   for (const c of counts) {
     countMap.set(c.ownerId, { total: c.total, drafts: c.drafts, complete: c.complete });
   }
@@ -30,7 +40,7 @@ router.get("/admin/users", async (_req, res) => {
   const users = await db
     .select()
     .from(usersTable)
-    .orderBy(desc(usersTable.isAdmin), usersTable.createdAt);
+    .orderBy(asc(usersTable.role), asc(usersTable.createdAt));
 
   const items = users.map((u) => {
     const c = countMap.get(u.id) ?? { total: 0, drafts: 0, complete: 0 };
@@ -39,6 +49,7 @@ router.get("/admin/users", async (_req, res) => {
       email: u.email,
       name: u.name,
       isAdmin: u.isAdmin,
+      role: u.role ?? null,
       createdAt: u.createdAt.toISOString(),
       assessmentCount: c.total,
       draftCount: c.drafts,
@@ -53,6 +64,96 @@ router.get("/admin/users", async (_req, res) => {
   });
 });
 
+// ---------------------------------------------------------------------------
+// POST /admin/users
+// Manually create a new user record (email, name, role).
+// ---------------------------------------------------------------------------
+const createUserSchema = z.object({
+  email: z.string().email(),
+  name: z.string().min(1),
+  role: z.enum(["admin", "master_coach_developer", "coach_developer", "learning_facilitator"]),
+});
+
+router.post("/admin/users", async (req, res) => {
+  const parsed = createUserSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid body", details: parsed.error.issues });
+    return;
+  }
+  const { email, name, role } = parsed.data;
+
+  const id = newId();
+  const isAdmin = role === "admin";
+
+  const [created] = await db
+    .insert(usersTable)
+    .values({ id, email, name, role, isAdmin })
+    .returning();
+
+  res.status(201).json({
+    id: created.id,
+    email: created.email,
+    name: created.name,
+    role: created.role,
+    isAdmin: created.isAdmin,
+    createdAt: created.createdAt.toISOString(),
+  });
+});
+
+// ---------------------------------------------------------------------------
+// POST /admin/assignments
+// Assign a student coach to a master coach developer.
+// ---------------------------------------------------------------------------
+const createAssignmentSchema = z.object({
+  masterCoachId: z.string().min(1),
+  studentCoachId: z.string().min(1),
+});
+
+router.post("/admin/assignments", async (req, res) => {
+  const parsed = createAssignmentSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid body", details: parsed.error.issues });
+    return;
+  }
+  const { masterCoachId, studentCoachId } = parsed.data;
+
+  if (masterCoachId === studentCoachId) {
+    res.status(400).json({ error: "masterCoachId and studentCoachId must be different" });
+    return;
+  }
+
+  // Verify both users exist
+  const [master, student] = await Promise.all([
+    db.query.usersTable.findFirst({ where: eq(usersTable.id, masterCoachId) }),
+    db.query.usersTable.findFirst({ where: eq(usersTable.id, studentCoachId) }),
+  ]);
+
+  if (!master) {
+    res.status(400).json({ error: "masterCoachId does not reference a known user" });
+    return;
+  }
+  if (!student) {
+    res.status(400).json({ error: "studentCoachId does not reference a known user" });
+    return;
+  }
+
+  const id = newId();
+  const [created] = await db
+    .insert(coachingAssignmentsTable)
+    .values({ id, masterCoachId, studentCoachId })
+    .returning();
+
+  res.status(201).json({
+    id: created.id,
+    masterCoachId: created.masterCoachId,
+    studentCoachId: created.studentCoachId,
+    createdAt: created.createdAt.toISOString(),
+  });
+});
+
+// ---------------------------------------------------------------------------
+// PATCH /admin/users/:id  — update isAdmin flag
+// ---------------------------------------------------------------------------
 router.patch("/admin/users/:id", async (req, res) => {
   const id = String(req.params.id);
   if (!isPlainObject(req.body) || typeof req.body.isAdmin !== "boolean") {
@@ -89,10 +190,14 @@ router.patch("/admin/users/:id", async (req, res) => {
     email: updated.email,
     name: updated.name,
     isAdmin: updated.isAdmin,
+    role: updated.role ?? null,
     createdAt: updated.createdAt.toISOString(),
   });
 });
 
+// ---------------------------------------------------------------------------
+// PATCH /admin/assessments/:id/reassign
+// ---------------------------------------------------------------------------
 router.patch("/admin/assessments/:id/reassign", async (req, res) => {
   const id = String(req.params.id);
   if (!isPlainObject(req.body)) {
@@ -107,10 +212,7 @@ router.patch("/admin/assessments/:id/reassign", async (req, res) => {
   const ownerId = raw as string | null;
 
   if (ownerId) {
-    const [owner] = await db
-      .select()
-      .from(usersTable)
-      .where(eq(usersTable.id, ownerId));
+    const [owner] = await db.select().from(usersTable).where(eq(usersTable.id, ownerId));
     if (!owner) {
       res.status(400).json({ error: "Target user does not exist" });
       return;
@@ -128,13 +230,12 @@ router.patch("/admin/assessments/:id/reassign", async (req, res) => {
     return;
   }
 
-  res.json({
-    id: updated.id,
-    ownerId: updated.ownerId,
-    subjectName: updated.subjectName,
-  });
+  res.json({ id: updated.id, ownerId: updated.ownerId, subjectName: updated.subjectName });
 });
 
+// ---------------------------------------------------------------------------
+// POST /admin/assessments/bulk-reassign
+// ---------------------------------------------------------------------------
 router.post("/admin/assessments/bulk-reassign", async (req, res) => {
   if (!isPlainObject(req.body)) {
     res.status(400).json({ error: "Body required" });
@@ -154,10 +255,7 @@ router.post("/admin/assessments/bulk-reassign", async (req, res) => {
   const toOwnerId = toRaw as string | null;
 
   if (toOwnerId) {
-    const [owner] = await db
-      .select()
-      .from(usersTable)
-      .where(eq(usersTable.id, toOwnerId));
+    const [owner] = await db.select().from(usersTable).where(eq(usersTable.id, toOwnerId));
     if (!owner) {
       res.status(400).json({ error: "Target user does not exist" });
       return;
@@ -178,6 +276,9 @@ router.post("/admin/assessments/bulk-reassign", async (req, res) => {
   res.json({ reassigned: result.length });
 });
 
+// ---------------------------------------------------------------------------
+// GET /admin/users/:id/assessments
+// ---------------------------------------------------------------------------
 router.get("/admin/users/:id/assessments", async (req, res) => {
   const id = String(req.params.id);
   const rows = await db
