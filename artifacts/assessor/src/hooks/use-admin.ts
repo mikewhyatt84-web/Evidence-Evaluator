@@ -2,15 +2,28 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
+export type UserRole =
+  | "admin"
+  | "master_coach_developer"
+  | "coach_developer"
+  | "learning_facilitator";
+
 export type AdminUser = {
   id: string;
   email: string | null;
   name: string | null;
   isAdmin: boolean;
+  role: UserRole | null;
   createdAt: string;
   assessmentCount: number;
   draftCount: number;
   completeCount: number;
+};
+
+export type CreateUserInput = {
+  email: string;
+  name: string;
+  role: UserRole;
 };
 
 export type AdminUsersResponse = {
@@ -109,6 +122,20 @@ export function useBulkReassignAssessments() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin", "users"] });
       qc.invalidateQueries({ queryKey: ["admin", "user-assessments"] });
+    },
+  });
+}
+
+export function useCreateUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateUserInput) =>
+      api<AdminUser>("/admin/users", {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin", "users"] });
     },
   });
 }

@@ -11,10 +11,13 @@ import {
   ArrowRightLeft,
   Loader2,
   AlertCircle,
+  UserPlus,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Card,
   CardContent,
@@ -70,8 +73,28 @@ import {
   useUserAssessments,
   useReassignAssessment,
   useBulkReassignAssessments,
+  useCreateUser,
   type AdminUser,
+  type UserRole,
 } from "@/hooks/use-admin";
+
+// ---------------------------------------------------------------------------
+// Constants
+// ---------------------------------------------------------------------------
+
+const ROLE_OPTIONS: { value: UserRole; label: string }[] = [
+  { value: "admin", label: "Admin" },
+  { value: "master_coach_developer", label: "Master Coach Developer" },
+  { value: "coach_developer", label: "Coach Developer" },
+  { value: "learning_facilitator", label: "Learning Facilitator" },
+];
+
+function roleLabel(role: UserRole | null | undefined, isAdmin: boolean): string {
+  if (role) {
+    return ROLE_OPTIONS.find((r) => r.value === role)?.label ?? role;
+  }
+  return isAdmin ? "Admin" : "Evaluator";
+}
 
 function userLabel(u: AdminUser | null | undefined): string {
   if (!u) return "Unassigned";
@@ -80,10 +103,178 @@ function userLabel(u: AdminUser | null | undefined): string {
 
 function StatusBadge({ status }: { status: string }) {
   if (status === "complete") {
-    return <Badge variant="secondary" className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">Complete</Badge>;
+    return (
+      <Badge
+        variant="secondary"
+        className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100"
+      >
+        Complete
+      </Badge>
+    );
   }
-  return <Badge variant="secondary" className="bg-amber-100 text-amber-800 hover:bg-amber-100">Draft</Badge>;
+  return (
+    <Badge
+      variant="secondary"
+      className="bg-amber-100 text-amber-800 hover:bg-amber-100"
+    >
+      Draft
+    </Badge>
+  );
 }
+
+// ---------------------------------------------------------------------------
+// Add User Form
+// ---------------------------------------------------------------------------
+
+const EMPTY_FORM = { email: "", name: "", role: "" as UserRole | "" };
+
+function AddUserCard() {
+  const { toast } = useToast();
+  const createUser = useCreateUser();
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [errors, setErrors] = useState<Partial<typeof EMPTY_FORM>>({});
+
+  function validate() {
+    const next: Partial<typeof EMPTY_FORM> = {};
+    if (!form.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      next.email = "A valid email is required";
+    }
+    if (!form.name.trim()) {
+      next.name = "Name is required";
+    }
+    if (!form.role) {
+      next.role = "Select a role" as UserRole;
+    }
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!validate()) return;
+    createUser.mutate(
+      { email: form.email.trim(), name: form.name.trim(), role: form.role as UserRole },
+      {
+        onSuccess: (created) => {
+          toast({
+            title: "User added",
+            description: `${created.name ?? created.email} has been added as ${roleLabel(created.role, created.isAdmin)}.`,
+          });
+          setForm(EMPTY_FORM);
+          setErrors({});
+        },
+        onError: (err: Error) => {
+          toast({
+            title: "Could not add user",
+            description: err.message,
+            variant: "destructive",
+          });
+        },
+      },
+    );
+  }
+
+  return (
+    <Card className="bg-white shadow-sm border-border/50">
+      <CardHeader>
+        <CardTitle className="text-lg font-serif flex items-center gap-2">
+          <UserPlus className="w-5 h-5 text-primary" />
+          Add user
+        </CardTitle>
+        <CardDescription>
+          Manually create a user record and assign them a role in the system.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={handleSubmit} noValidate>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+            {/* Email */}
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="new-user-email">Email</Label>
+              <Input
+                id="new-user-email"
+                type="email"
+                placeholder="coach@example.com"
+                value={form.email}
+                onChange={(e) => {
+                  setForm((f) => ({ ...f, email: e.target.value }));
+                  if (errors.email) setErrors((e2) => ({ ...e2, email: undefined }));
+                }}
+                disabled={createUser.isPending}
+                aria-invalid={!!errors.email}
+              />
+              {errors.email && (
+                <p className="text-xs text-destructive">{errors.email}</p>
+              )}
+            </div>
+
+            {/* Name */}
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="new-user-name">Name</Label>
+              <Input
+                id="new-user-name"
+                type="text"
+                placeholder="Jane Smith"
+                value={form.name}
+                onChange={(e) => {
+                  setForm((f) => ({ ...f, name: e.target.value }));
+                  if (errors.name) setErrors((e2) => ({ ...e2, name: undefined }));
+                }}
+                disabled={createUser.isPending}
+                aria-invalid={!!errors.name}
+              />
+              {errors.name && (
+                <p className="text-xs text-destructive">{errors.name}</p>
+              )}
+            </div>
+
+            {/* Role */}
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="new-user-role">Role</Label>
+              <Select
+                value={form.role}
+                onValueChange={(v) => {
+                  setForm((f) => ({ ...f, role: v as UserRole }));
+                  if (errors.role) setErrors((e2) => ({ ...e2, role: undefined }));
+                }}
+                disabled={createUser.isPending}
+              >
+                <SelectTrigger id="new-user-role" aria-invalid={!!errors.role}>
+                  <SelectValue placeholder="Select a role…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {ROLE_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {errors.role && (
+                <p className="text-xs text-destructive">{errors.role as string}</p>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-4 flex justify-end">
+            <Button type="submit" disabled={createUser.isPending} className="gap-2">
+              {createUser.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <UserPlus className="w-4 h-4" />
+              )}
+              Add user
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Page
+// ---------------------------------------------------------------------------
 
 export default function AdminUsersPage() {
   const [, setLocation] = useLocation();
@@ -100,7 +291,10 @@ export default function AdminUsersPage() {
   const reassign = useReassignAssessment();
   const bulkReassign = useBulkReassignAssessments();
 
-  const [roleConfirm, setRoleConfirm] = useState<{ user: AdminUser; nextIsAdmin: boolean } | null>(null);
+  const [roleConfirm, setRoleConfirm] = useState<{
+    user: AdminUser;
+    nextIsAdmin: boolean;
+  } | null>(null);
   const [reassignTarget, setReassignTarget] = useState<AdminUser | null>(null);
   const [reassignTo, setReassignTo] = useState<string>("__unassigned__");
   const [orphanReassignOpen, setOrphanReassignOpen] = useState(false);
@@ -135,7 +329,11 @@ export default function AdminUsersPage() {
           setRoleConfirm(null);
         },
         onError: (err: Error) => {
-          toast({ title: "Could not update role", description: err.message, variant: "destructive" });
+          toast({
+            title: "Could not update role",
+            description: err.message,
+            variant: "destructive",
+          });
           setRoleConfirm(null);
         },
       },
@@ -163,7 +361,11 @@ export default function AdminUsersPage() {
           setReassignTarget(null);
         },
         onError: (err: Error) => {
-          toast({ title: "Reassign failed", description: err.message, variant: "destructive" });
+          toast({
+            title: "Reassign failed",
+            description: err.message,
+            variant: "destructive",
+          });
         },
       },
     );
@@ -183,7 +385,11 @@ export default function AdminUsersPage() {
           setOrphanTo("");
         },
         onError: (err: Error) => {
-          toast({ title: "Reassign failed", description: err.message, variant: "destructive" });
+          toast({
+            title: "Reassign failed",
+            description: err.message,
+            variant: "destructive",
+          });
         },
       },
     );
@@ -191,14 +397,26 @@ export default function AdminUsersPage() {
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
+      {/* Header */}
       <header className="sticky top-0 z-10 bg-background/80 backdrop-blur-md border-b border-border/50">
         <div className="container mx-auto max-w-7xl px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Link href="/dashboard" className="flex items-center gap-2">
-              <img src={`${import.meta.env.BASE_URL.replace(/\/$/, "")}/logo.png`} alt="Canada Soccer" className="h-9 w-9 object-contain" />
-              <span className="font-bold text-sm text-foreground tracking-tight leading-tight">Canada Soccer<br /><span className="text-primary">Coach Developer Hub</span></span>
+              <img
+                src={`${import.meta.env.BASE_URL.replace(/\/$/, "")}/logo.png`}
+                alt="Canada Soccer"
+                className="h-9 w-9 object-contain"
+              />
+              <span className="font-bold text-sm text-foreground tracking-tight leading-tight">
+                Canada Soccer
+                <br />
+                <span className="text-primary">Coach Developer Hub</span>
+              </span>
             </Link>
-            <Badge variant="outline" className="ml-2 gap-1 border-primary/40 bg-primary/10 text-primary">
+            <Badge
+              variant="outline"
+              className="ml-2 gap-1 border-primary/40 bg-primary/10 text-primary"
+            >
               <ShieldCheck className="w-3 h-3" />
               Admin
             </Badge>
@@ -212,11 +430,20 @@ export default function AdminUsersPage() {
             </Link>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="rounded-full ml-1" data-testid="user-menu">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="rounded-full ml-1"
+                  data-testid="user-menu"
+                >
                   {user?.imageUrl ? (
                     <img
                       src={user.imageUrl}
-                      alt={user.fullName ?? user.primaryEmailAddress?.emailAddress ?? "User"}
+                      alt={
+                        user.fullName ??
+                        user.primaryEmailAddress?.emailAddress ??
+                        "User"
+                      }
                       className="w-8 h-8 rounded-full object-cover"
                     />
                   ) : (
@@ -227,7 +454,9 @@ export default function AdminUsersPage() {
               <DropdownMenuContent align="end" className="w-56">
                 <div className="px-2 py-1.5 text-sm">
                   <div className="font-medium text-foreground truncate">
-                    {user?.fullName || user?.primaryEmailAddress?.emailAddress || "Signed in"}
+                    {user?.fullName ||
+                      user?.primaryEmailAddress?.emailAddress ||
+                      "Signed in"}
                   </div>
                   {user?.primaryEmailAddress?.emailAddress && (
                     <div className="text-xs text-muted-foreground truncate">
@@ -236,7 +465,9 @@ export default function AdminUsersPage() {
                   )}
                 </div>
                 <DropdownMenuItem
-                  onClick={() => signOut({ redirectUrl: import.meta.env.BASE_URL })}
+                  onClick={() =>
+                    signOut({ redirectUrl: import.meta.env.BASE_URL })
+                  }
                   className="gap-2 text-red-600 focus:text-red-700"
                 >
                   <LogOut className="w-4 h-4" />
@@ -249,13 +480,17 @@ export default function AdminUsersPage() {
       </header>
 
       <main className="flex-1 container mx-auto max-w-7xl px-4 py-8 flex flex-col gap-6">
+        {/* Page heading */}
         <div className="flex flex-col gap-1">
-          <h1 className="text-3xl font-serif font-bold text-foreground tracking-tight">Users</h1>
+          <h1 className="text-3xl font-serif font-bold text-foreground tracking-tight">
+            User management
+          </h1>
           <p className="text-muted-foreground">
-            Manage evaluator access and reassign assessments between team members.
+            Add users, manage roles, and reassign assessments between team members.
           </p>
         </div>
 
+        {/* Orphaned assessments banner */}
         {orphanCount > 0 && (
           <Card className="border-amber-200 bg-amber-50/50">
             <CardContent className="p-4 flex items-start sm:items-center justify-between gap-4 flex-col sm:flex-row">
@@ -263,10 +498,12 @@ export default function AdminUsersPage() {
                 <AlertCircle className="w-5 h-5 text-amber-600 mt-0.5 sm:mt-0 shrink-0" />
                 <div>
                   <p className="font-medium text-amber-900">
-                    {orphanCount} unassigned assessment{orphanCount === 1 ? "" : "s"}
+                    {orphanCount} unassigned assessment
+                    {orphanCount === 1 ? "" : "s"}
                   </p>
                   <p className="text-sm text-amber-800/80">
-                    Created before sign-in was added. Assign them to an evaluator so they appear in their dashboard.
+                    Created before sign-in was added. Assign them to an
+                    evaluator so they appear in their dashboard.
                   </p>
                 </div>
               </div>
@@ -285,11 +522,16 @@ export default function AdminUsersPage() {
           </Card>
         )}
 
+        {/* Add user form */}
+        <AddUserCard />
+
+        {/* Users table */}
         <Card className="bg-white shadow-sm border-border/50">
           <CardHeader>
             <CardTitle className="text-lg font-serif">Team members</CardTitle>
             <CardDescription>
-              {users.length} {users.length === 1 ? "person has" : "people have"} signed in.
+              {users.length}{" "}
+              {users.length === 1 ? "person has" : "people have"} signed in.
             </CardDescription>
           </CardHeader>
           <CardContent className="p-0">
@@ -327,36 +569,54 @@ export default function AdminUsersPage() {
                         <TableCell className="font-medium">
                           <div className="flex items-center gap-2">
                             <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-semibold">
-                              {(u.name || u.email || "?").slice(0, 1).toUpperCase()}
+                              {(u.name || u.email || "?")
+                                .slice(0, 1)
+                                .toUpperCase()}
                             </div>
                             <div className="flex flex-col">
                               <span className="text-foreground">
-                                {u.name || <span className="text-muted-foreground italic">No name</span>}
+                                {u.name || (
+                                  <span className="text-muted-foreground italic">
+                                    No name
+                                  </span>
+                                )}
                               </span>
                               {isSelf && (
-                                <span className="text-xs text-emerald-700">You</span>
+                                <span className="text-xs text-emerald-700">
+                                  You
+                                </span>
                               )}
                             </div>
                           </div>
                         </TableCell>
                         <TableCell className="text-muted-foreground">
-                          {u.email || <span className="italic">No email</span>}
+                          {u.email || (
+                            <span className="italic">No email</span>
+                          )}
                         </TableCell>
                         <TableCell>
                           {u.isAdmin ? (
-                            <Badge variant="outline" className="gap-1 border-primary/40 bg-primary/10 text-primary">
+                            <Badge
+                              variant="outline"
+                              className="gap-1 border-primary/40 bg-primary/10 text-primary"
+                            >
                               <ShieldCheck className="w-3 h-3" />
-                              Admin
+                              {roleLabel(u.role, true)}
                             </Badge>
                           ) : (
-                            <Badge variant="outline" className="text-muted-foreground">
-                              Evaluator
+                            <Badge
+                              variant="outline"
+                              className="text-muted-foreground"
+                            >
+                              {roleLabel(u.role, false)}
                             </Badge>
                           )}
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex flex-col items-end leading-tight">
-                            <span className="font-medium text-foreground">{u.assessmentCount}</span>
+                            <span className="font-medium text-foreground">
+                              {u.assessmentCount}
+                            </span>
                             <span className="text-xs text-muted-foreground">
                               {u.completeCount} complete · {u.draftCount} draft
                             </span>
@@ -415,26 +675,37 @@ export default function AdminUsersPage() {
       </main>
 
       {/* Role change confirmation */}
-      <AlertDialog open={!!roleConfirm} onOpenChange={(open) => !open && setRoleConfirm(null)}>
+      <AlertDialog
+        open={!!roleConfirm}
+        onOpenChange={(open) => !open && setRoleConfirm(null)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {roleConfirm?.nextIsAdmin ? "Promote to admin?" : "Remove admin role?"}
+              {roleConfirm?.nextIsAdmin
+                ? "Promote to admin?"
+                : "Remove admin role?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {roleConfirm?.nextIsAdmin ? (
                 <>
-                  <strong>{userLabel(roleConfirm?.user)}</strong> will be able to see every evaluator's assessments and manage shared frameworks.
+                  <strong>{userLabel(roleConfirm?.user)}</strong> will be able
+                  to see every evaluator's assessments and manage shared
+                  frameworks.
                 </>
               ) : (
                 <>
-                  <strong>{userLabel(roleConfirm?.user)}</strong> will only see their own assessments and won't be able to manage frameworks anymore.
+                  <strong>{userLabel(roleConfirm?.user)}</strong> will only see
+                  their own assessments and won't be able to manage frameworks
+                  anymore.
                 </>
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={updateUser.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={updateUser.isPending}>
+              Cancel
+            </AlertDialogCancel>
             <AlertDialogAction
               onClick={(e) => {
                 e.preventDefault();
@@ -455,24 +726,32 @@ export default function AdminUsersPage() {
       </AlertDialog>
 
       {/* Reassign dialog */}
-      <Dialog open={!!reassignTarget} onOpenChange={(open) => !open && setReassignTarget(null)}>
+      <Dialog
+        open={!!reassignTarget}
+        onOpenChange={(open) => !open && setReassignTarget(null)}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Reassign assessments</DialogTitle>
             <DialogDescription>
-              Move all {reassignTarget?.assessmentCount} assessment{reassignTarget?.assessmentCount === 1 ? "" : "s"} owned by{" "}
+              Move all {reassignTarget?.assessmentCount} assessment
+              {reassignTarget?.assessmentCount === 1 ? "" : "s"} owned by{" "}
               <strong>{userLabel(reassignTarget)}</strong> to another evaluator.
             </DialogDescription>
           </DialogHeader>
           <ReassignTargetList user={reassignTarget} />
           <div className="flex flex-col gap-2">
-            <label className="text-sm font-medium text-foreground">New owner</label>
+            <label className="text-sm font-medium text-foreground">
+              New owner
+            </label>
             <Select value={reassignTo} onValueChange={setReassignTo}>
               <SelectTrigger>
                 <SelectValue placeholder="Choose a user…" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="__unassigned__">Unassigned (admin-only access)</SelectItem>
+                <SelectItem value="__unassigned__">
+                  Unassigned (admin-only access)
+                </SelectItem>
                 {users
                   .filter((u) => u.id !== reassignTarget?.id)
                   .map((u) => (
@@ -484,11 +763,22 @@ export default function AdminUsersPage() {
             </Select>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setReassignTarget(null)} disabled={bulkReassign.isPending}>
+            <Button
+              variant="outline"
+              onClick={() => setReassignTarget(null)}
+              disabled={bulkReassign.isPending}
+            >
               Cancel
             </Button>
-            <Button onClick={confirmBulkReassign} disabled={bulkReassign.isPending}>
-              {bulkReassign.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Reassign all"}
+            <Button
+              onClick={confirmBulkReassign}
+              disabled={bulkReassign.isPending}
+            >
+              {bulkReassign.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                "Reassign all"
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -500,7 +790,9 @@ export default function AdminUsersPage() {
           <DialogHeader>
             <DialogTitle>Assign unassigned assessments</DialogTitle>
             <DialogDescription>
-              Move all {orphanCount} unassigned assessment{orphanCount === 1 ? "" : "s"} to an evaluator so they appear in that person's dashboard.
+              Move all {orphanCount} unassigned assessment
+              {orphanCount === 1 ? "" : "s"} to an evaluator so they appear in
+              that person's dashboard.
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-2">
@@ -519,11 +811,22 @@ export default function AdminUsersPage() {
             </Select>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOrphanReassignOpen(false)} disabled={bulkReassign.isPending}>
+            <Button
+              variant="outline"
+              onClick={() => setOrphanReassignOpen(false)}
+              disabled={bulkReassign.isPending}
+            >
               Cancel
             </Button>
-            <Button onClick={confirmOrphanReassign} disabled={!orphanTo || bulkReassign.isPending}>
-              {bulkReassign.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Assign"}
+            <Button
+              onClick={confirmOrphanReassign}
+              disabled={!orphanTo || bulkReassign.isPending}
+            >
+              {bulkReassign.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                "Assign"
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -531,6 +834,10 @@ export default function AdminUsersPage() {
     </div>
   );
 }
+
+// ---------------------------------------------------------------------------
+// ReassignTargetList (unchanged)
+// ---------------------------------------------------------------------------
 
 function ReassignTargetList({ user }: { user: AdminUser | null }) {
   const { data, isLoading } = useUserAssessments(user?.id ?? null);
@@ -549,13 +856,20 @@ function ReassignTargetList({ user }: { user: AdminUser | null }) {
           <Skeleton className="h-8 w-full" />
         </div>
       ) : !data?.length ? (
-        <div className="p-4 text-sm text-muted-foreground text-center">No assessments to move.</div>
+        <div className="p-4 text-sm text-muted-foreground text-center">
+          No assessments to move.
+        </div>
       ) : (
         <ul className="divide-y divide-border/50">
           {data.map((a) => (
-            <li key={a.id} className="p-3 flex items-center justify-between gap-3 text-sm">
+            <li
+              key={a.id}
+              className="p-3 flex items-center justify-between gap-3 text-sm"
+            >
               <div className="min-w-0 flex-1">
-                <div className="font-medium text-foreground truncate">{a.subjectName}</div>
+                <div className="font-medium text-foreground truncate">
+                  {a.subjectName}
+                </div>
                 <div className="text-xs text-muted-foreground truncate">
                   {a.frameworkName} · {format(new Date(a.date), "MMM d, yyyy")}
                 </div>
@@ -581,12 +895,12 @@ function ReassignTargetList({ user }: { user: AdminUser | null }) {
                             {
                               onSuccess: () =>
                                 toast({
-                                  title: "Reassigned",
-                                  description: `${a.subjectName} → ${o.name || o.email || o.id}`,
+                                  title: "Assessment moved",
+                                  description: `Moved to ${userLabel(o)}`,
                                 }),
                               onError: (err: Error) =>
                                 toast({
-                                  title: "Failed",
+                                  title: "Move failed",
                                   description: err.message,
                                   variant: "destructive",
                                 }),
@@ -594,7 +908,7 @@ function ReassignTargetList({ user }: { user: AdminUser | null }) {
                           )
                         }
                       >
-                        Move to {o.name || o.email || o.id.slice(0, 8)}
+                        {userLabel(o)}
                       </DropdownMenuItem>
                     ))
                   )}
