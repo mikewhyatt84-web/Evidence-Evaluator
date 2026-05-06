@@ -29,8 +29,9 @@ import {
   LogOut,
   ShieldCheck,
   Users as UsersIcon,
-  User as UserIcon
+  User as UserIcon,
 } from "lucide-react";
+
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useGetAssessmentStats,
@@ -73,7 +74,7 @@ function GradeBadge({ grade }: { grade?: GradeLevel | null }) {
   if (!grade) return <Badge variant="outline" className="text-muted-foreground border-muted-foreground">Unassigned</Badge>;
   
   const config = {
-    outstanding: { label: "Outstanding", color: "bg-emerald-100 text-emerald-800 border-emerald-200" },
+    outstanding: { label: "Outstanding", color: "bg-green-100 text-green-800 border-green-200" },
     good: { label: "Good", color: "bg-blue-100 text-blue-800 border-blue-200" },
     requires_improvement: { label: "Requires Improvement", color: "bg-amber-100 text-amber-800 border-amber-200" },
     inadequate: { label: "Inadequate", color: "bg-red-100 text-red-800 border-red-200" },
@@ -134,10 +135,10 @@ export default function Dashboard() {
       <header className="sticky top-0 z-10 bg-background/80 backdrop-blur-md border-b border-border/50">
         <div className="container mx-auto max-w-7xl px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <ClipboardList className="w-6 h-6 text-primary" />
-            <span className="font-serif font-bold text-xl text-primary tracking-tight">Assessor</span>
+            <img src={`${import.meta.env.BASE_URL.replace(/\/$/, "")}/logo.png`} alt="Canada Soccer" className="h-9 w-9 object-contain" />
+            <span className="font-bold text-xl text-foreground tracking-tight">Assessor</span>
             {isAdmin && (
-              <Badge variant="outline" className="ml-2 gap-1 border-emerald-300 bg-emerald-50 text-emerald-800">
+              <Badge variant="outline" className="ml-2 gap-1 border-primary/40 bg-primary/10 text-primary">
                 <ShieldCheck className="w-3 h-3" />
                 Admin
               </Badge>
@@ -336,7 +337,7 @@ export default function Dashboard() {
                             {assessment.status === 'draft' ? (
                               <Badge variant="secondary" className="bg-amber-100 text-amber-800 hover:bg-amber-100">Draft</Badge>
                             ) : (
-                              <Badge variant="secondary" className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">Complete</Badge>
+                              <Badge variant="secondary" className="bg-green-100 text-green-800 hover:bg-green-100">Complete</Badge>
                             )}
                           </div>
                           <div className="text-sm text-muted-foreground flex items-center gap-2 truncate">

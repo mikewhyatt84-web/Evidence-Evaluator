@@ -26,6 +26,14 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 
 See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
 
+## Branding
+
+- **Primary color**: `#CA1515` (red) — `hsl(0 80% 44%)` in CSS vars
+- **Secondary color**: `#FFFFFF` (white)
+- **Font**: Poppins (400/500/600/700/800) — loaded from Google Fonts; both `--app-font-sans` and `--app-font-serif` point to Poppins
+- **Logo**: `artifacts/assessor/public/logo.png` (Canada Soccer crest) — referenced as `/logo.png` in the app
+- Grade colors remain semantically green (outstanding) / blue (good) / amber (RI) / red (inadequate) — independent of brand red
+
 ## Assessor App
 
 - Web app at `/` (artifact `assessor`); API at `/api` (artifact `api-server`).

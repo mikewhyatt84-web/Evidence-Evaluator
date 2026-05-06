@@ -356,7 +356,7 @@ export default function AssessmentEditor() {
               />
               <Label className="text-sm font-medium cursor-pointer" onClick={toggleStatus}>
                 {assessment.status === 'complete' ? (
-                  <span className="flex items-center text-emerald-600"><CheckCircle2 className="w-4 h-4 mr-1"/> Complete</span>
+                  <span className="flex items-center text-green-600"><CheckCircle2 className="w-4 h-4 mr-1"/> Complete</span>
                 ) : (
                   <span className="flex items-center text-amber-600"><Clock className="w-4 h-4 mr-1"/> Draft</span>
                 )}
@@ -459,10 +459,10 @@ export default function AssessmentEditor() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-3">
-                <Label className="text-base font-serif text-emerald-700">Key Strengths</Label>
+                <Label className="text-base font-semibold text-green-700">Key Strengths</Label>
                 <Textarea 
                   placeholder="Summarize the main positive observations..."
-                  className="min-h-[150px] resize-y bg-emerald-50/30 border-emerald-100 p-4"
+                  className="min-h-[150px] resize-y bg-green-50/30 border-green-100 p-4"
                   value={strengths}
                   onChange={(e) => setStrengths(e.target.value)}
                   onBlur={handleOverallBlur}

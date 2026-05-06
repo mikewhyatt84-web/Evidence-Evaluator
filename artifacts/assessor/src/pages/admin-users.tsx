@@ -4,7 +4,6 @@ import { useClerk, useUser } from "@clerk/react";
 import { format } from "date-fns";
 import {
   ArrowLeft,
-  ClipboardList,
   LogOut,
   ShieldCheck,
   ShieldOff,
@@ -195,11 +194,11 @@ export default function AdminUsersPage() {
       <header className="sticky top-0 z-10 bg-background/80 backdrop-blur-md border-b border-border/50">
         <div className="container mx-auto max-w-7xl px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Link href="/dashboard" className="flex items-center gap-2 group">
-              <ClipboardList className="w-6 h-6 text-primary" />
-              <span className="font-serif font-bold text-xl text-primary tracking-tight">Assessor</span>
+            <Link href="/dashboard" className="flex items-center gap-2">
+              <img src={`${import.meta.env.BASE_URL.replace(/\/$/, "")}/logo.png`} alt="Canada Soccer" className="h-9 w-9 object-contain" />
+              <span className="font-bold text-xl text-foreground tracking-tight">Assessor</span>
             </Link>
-            <Badge variant="outline" className="ml-2 gap-1 border-emerald-300 bg-emerald-50 text-emerald-800">
+            <Badge variant="outline" className="ml-2 gap-1 border-primary/40 bg-primary/10 text-primary">
               <ShieldCheck className="w-3 h-3" />
               Admin
             </Badge>
@@ -327,7 +326,7 @@ export default function AdminUsersPage() {
                       <TableRow key={u.id} data-testid={`row-user-${u.id}`}>
                         <TableCell className="font-medium">
                           <div className="flex items-center gap-2">
-                            <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center text-xs font-semibold">
+                            <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-semibold">
                               {(u.name || u.email || "?").slice(0, 1).toUpperCase()}
                             </div>
                             <div className="flex flex-col">
@@ -345,7 +344,7 @@ export default function AdminUsersPage() {
                         </TableCell>
                         <TableCell>
                           {u.isAdmin ? (
-                            <Badge variant="outline" className="gap-1 border-emerald-300 bg-emerald-50 text-emerald-800">
+                            <Badge variant="outline" className="gap-1 border-primary/40 bg-primary/10 text-primary">
                               <ShieldCheck className="w-3 h-3" />
                               Admin
                             </Badge>
@@ -385,7 +384,7 @@ export default function AdminUsersPage() {
                               className={
                                 u.isAdmin
                                   ? "gap-1.5 text-amber-700 hover:text-amber-800 hover:bg-amber-50"
-                                  : "gap-1.5 text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50"
+                                  : "gap-1.5 text-primary hover:text-primary/90 hover:bg-primary/10"
                               }
                               disabled={isSelf}
                               onClick={() => handleToggleRole(u)}
