@@ -165,51 +165,118 @@ export default function AssessmentReport() {
 
             {hasSkillGrouping ? (
               <div className="space-y-10">
-                {skillGroups.map((group) => (
-                  <div key={group.skill} className="break-inside-avoid">
-                    {group.skill && (
-                      <h3 className="text-lg font-semibold text-gray-800 mb-4 pb-2 border-b border-gray-100 flex items-center gap-2">
-                        <span className="w-1.5 h-5 bg-primary rounded-full inline-block shrink-0" />
-                        {group.skill}
-                      </h3>
-                    )}
-                    <div className="space-y-6">
-                      {group.criteria.map((criterion, idx) => (
-                        <div key={criterion.id} className="ml-4 break-inside-avoid">
-                          <div className="flex items-start justify-between mb-3">
-                            <p className="text-gray-800 font-medium flex-1 pr-4">
-                              <span className="text-gray-400 mr-2">{idx + 1}.</span>
-                              {criterion.name}
-                            </p>
-                            <div className="shrink-0">
-                              <GradeBadge grade={criterion.grade} />
-                            </div>
+                {skillGroups.map((group) => {
+                  const isRubric = group.criteria.every((c) =>
+                    gradingLevels.includes(c.name),
+                  );
+                  // For rubric skills: use the first criterion that has data as primary
+                  const primaryCriterion = isRubric
+                    ? (gradingLevels
+                        .map((l) => group.criteria.find((c) => c.name === l))
+                        .find(Boolean) ?? group.criteria[0])
+                    : null;
+
+                  return (
+                    <div key={group.skill} className="break-inside-avoid">
+                      {group.skill && (
+                        <h3 className="text-lg font-semibold text-gray-800 mb-4 pb-2 border-b border-gray-100 flex items-center gap-2">
+                          <span className="w-1.5 h-5 bg-primary rounded-full inline-block shrink-0" />
+                          {group.skill}
+                        </h3>
+                      )}
+
+                      {isRubric && primaryCriterion ? (
+                        /* Rubric-mode: show selected grade + rubric row + evidence */
+                        <div className="ml-4 space-y-4">
+                          {/* Rubric reference rows */}
+                          <div className="border border-gray-200 rounded-lg overflow-hidden divide-y divide-gray-100">
+                            {gradingLevels.map((level) => {
+                              const c = group.criteria.find((cr) => cr.name === level);
+                              const isSelected = primaryCriterion.grade === level;
+                              return (
+                                <div
+                                  key={level}
+                                  className={`flex text-sm ${isSelected ? "bg-primary/5" : ""}`}
+                                >
+                                  <div
+                                    className={`w-40 shrink-0 px-3 py-2.5 flex items-center gap-1.5 border-r border-gray-100 ${
+                                      isSelected ? "text-primary font-semibold" : "text-gray-500"
+                                    }`}
+                                  >
+                                    {isSelected && (
+                                      <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
+                                    )}
+                                    {level}
+                                  </div>
+                                  <div className="flex-1 px-3 py-2.5 text-gray-700 leading-relaxed">
+                                    {c?.descriptor || "—"}
+                                  </div>
+                                </div>
+                              );
+                            })}
                           </div>
-                          {(criterion.evidence || criterion.feedback) && (
-                            <div className="ml-5 space-y-3">
-                              {criterion.evidence && (
+                          {(primaryCriterion.evidence || primaryCriterion.feedback) && (
+                            <div className="space-y-3">
+                              {primaryCriterion.evidence && (
                                 <div>
                                   <h4 className="text-xs font-medium uppercase tracking-wider text-gray-500 mb-1">Evidence</h4>
                                   <div className="text-sm text-gray-800 whitespace-pre-wrap leading-relaxed border-l-2 border-gray-200 pl-3 py-0.5">
-                                    {criterion.evidence}
+                                    {primaryCriterion.evidence}
                                   </div>
                                 </div>
                               )}
-                              {criterion.feedback && (
+                              {primaryCriterion.feedback && (
                                 <div>
                                   <h4 className="text-xs font-medium uppercase tracking-wider text-gray-500 mb-1">Feedback</h4>
                                   <div className="text-sm text-gray-800 whitespace-pre-wrap leading-relaxed border-l-2 border-blue-200 pl-3 py-0.5">
-                                    {criterion.feedback}
+                                    {primaryCriterion.feedback}
                                   </div>
                                 </div>
                               )}
                             </div>
                           )}
                         </div>
-                      ))}
+                      ) : (
+                        /* Standard criteria list */
+                        <div className="space-y-6">
+                          {group.criteria.map((criterion, idx) => (
+                            <div key={criterion.id} className="ml-4 break-inside-avoid">
+                              <div className="flex items-start justify-between mb-3">
+                                <p className="text-gray-800 font-medium flex-1 pr-4">
+                                  <span className="text-gray-400 mr-2">{idx + 1}.</span>
+                                  {criterion.name}
+                                </p>
+                                <div className="shrink-0">
+                                  <GradeBadge grade={criterion.grade} />
+                                </div>
+                              </div>
+                              {(criterion.evidence || criterion.feedback) && (
+                                <div className="ml-5 space-y-3">
+                                  {criterion.evidence && (
+                                    <div>
+                                      <h4 className="text-xs font-medium uppercase tracking-wider text-gray-500 mb-1">Evidence</h4>
+                                      <div className="text-sm text-gray-800 whitespace-pre-wrap leading-relaxed border-l-2 border-gray-200 pl-3 py-0.5">
+                                        {criterion.evidence}
+                                      </div>
+                                    </div>
+                                  )}
+                                  {criterion.feedback && (
+                                    <div>
+                                      <h4 className="text-xs font-medium uppercase tracking-wider text-gray-500 mb-1">Feedback</h4>
+                                      <div className="text-sm text-gray-800 whitespace-pre-wrap leading-relaxed border-l-2 border-blue-200 pl-3 py-0.5">
+                                        {criterion.feedback}
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <div className="space-y-10">

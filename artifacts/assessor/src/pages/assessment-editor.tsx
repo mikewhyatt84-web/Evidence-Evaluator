@@ -10,7 +10,8 @@ import {
   Info,
   Plus,
   Trash2,
-  Save
+  Save,
+  Check,
 } from "lucide-react";
 import { format } from "date-fns";
 
@@ -292,6 +293,136 @@ function CriterionEditor({
   );
 }
 
+/* ---- Rubric skill card (one grade per skill, rubric rows for reference) ---- */
+function RubricSkillCard({
+  criteria,
+  gradingLevels,
+}: {
+  criteria: Criterion[];
+  gradingLevels: string[];
+}) {
+  const { toast } = useToast();
+  const byLevel = new Map<string, Criterion>(criteria.map((c) => [c.name, c]));
+  const primaryCriterion =
+    gradingLevels.map((l) => byLevel.get(l)).find(Boolean) ?? criteria[0];
+
+  const [grade, setGrade] = useState<string | null>(primaryCriterion?.grade ?? null);
+  const [evidence, setEvidence] = useState(primaryCriterion?.evidence ?? "");
+  const [feedback, setFeedback] = useState(primaryCriterion?.feedback ?? "");
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    setGrade(primaryCriterion?.grade ?? null);
+    setEvidence(primaryCriterion?.evidence ?? "");
+    setFeedback(primaryCriterion?.feedback ?? "");
+  }, [primaryCriterion?.grade, primaryCriterion?.evidence, primaryCriterion?.feedback]);
+
+  const updateCriterion = useUpdateCriterion({
+    mutation: {
+      onSuccess: () => setIsSaving(false),
+      onError: () => {
+        setIsSaving(false);
+        toast({ title: "Failed to save", variant: "destructive" });
+      },
+    },
+  });
+
+  const handleGradeSelect = (level: string) => {
+    if (!primaryCriterion) return;
+    const newGrade = grade === level ? null : level;
+    setGrade(newGrade);
+    setIsSaving(true);
+    updateCriterion.mutate({ criterionId: primaryCriterion.id, data: { grade: newGrade } });
+  };
+
+  const handleBlur = () => {
+    if (!primaryCriterion) return;
+    if (
+      evidence !== (primaryCriterion.evidence ?? "") ||
+      feedback !== (primaryCriterion.feedback ?? "")
+    ) {
+      setIsSaving(true);
+      updateCriterion.mutate({ criterionId: primaryCriterion.id, data: { evidence, feedback } });
+    }
+  };
+
+  return (
+    <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden mb-4">
+      {/* Rubric rows — click to select grade */}
+      <div className="divide-y divide-border/40">
+        {gradingLevels.map((level) => {
+          const criterion = byLevel.get(level);
+          const isSelected = grade === level;
+          return (
+            <button
+              key={level}
+              type="button"
+              onClick={() => handleGradeSelect(level)}
+              className={`w-full flex text-left transition-all ${
+                isSelected
+                  ? "bg-primary/5 border-l-[3px] border-l-primary"
+                  : "hover:bg-muted/30 border-l-[3px] border-l-transparent"
+              }`}
+            >
+              <div
+                className={`w-44 shrink-0 px-3 py-3 flex items-center gap-2 ${
+                  isSelected ? "text-primary" : "text-foreground/60"
+                }`}
+              >
+                {isSelected ? (
+                  <Check className="h-4 w-4 shrink-0" />
+                ) : (
+                  <span className="h-4 w-4 shrink-0 rounded-full border border-current opacity-30" />
+                )}
+                <span className="text-sm font-semibold">{level}</span>
+              </div>
+              <div className="flex-1 px-3 py-3 text-sm text-muted-foreground leading-relaxed">
+                {criterion?.descriptor || (
+                  <span className="italic opacity-40">No description</span>
+                )}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Evidence + Feedback */}
+      <div className="p-5 space-y-4 border-t border-border bg-muted/5">
+        <div className="flex items-center justify-between">
+          {grade ? (
+            <Badge variant="outline" className="text-primary border-primary/40 bg-primary/5">
+              {grade}
+            </Badge>
+          ) : (
+            <span className="text-xs text-muted-foreground italic">Click a level above to select a grade</span>
+          )}
+          {isSaving && <Save className="h-4 w-4 text-muted-foreground animate-pulse" />}
+        </div>
+        <div className="space-y-2">
+          <Label className="text-sm font-medium">Evidence Captured</Label>
+          <Textarea
+            placeholder="Record specific observations, quotes, and facts..."
+            className="min-h-[100px] resize-y bg-background font-sans text-base leading-relaxed p-3"
+            value={evidence}
+            onChange={(e) => setEvidence(e.target.value)}
+            onBlur={handleBlur}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label className="text-sm font-medium">Feedback / Next Steps</Label>
+          <Textarea
+            placeholder="Actionable feedback for the subject..."
+            className="min-h-[80px] resize-y bg-background font-sans text-base leading-relaxed p-3"
+            value={feedback}
+            onChange={(e) => setFeedback(e.target.value)}
+            onBlur={handleBlur}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ---- Main page ---- */
 export default function AssessmentEditor() {
   const params = useParams();
@@ -510,25 +641,37 @@ export default function AssessmentEditor() {
           </div>
 
           {hasSkillGrouping ? (
-            skillGroups.map((group) => (
-              <div key={group.skill} className="space-y-3">
-                {group.skill && (
-                  <div className="flex items-center gap-3">
-                    <h3 className="text-base font-semibold text-foreground">{group.skill}</h3>
-                    <div className="flex-1 h-px bg-border" />
-                  </div>
-                )}
-                {group.criteria.map((criterion) => (
-                  <CriterionEditor
-                    key={criterion.id}
-                    criterion={criterion}
-                    assessmentId={assessment.id}
-                    gradingLevels={gradingLevels}
-                    onDelete={handleDeleteCriterion}
-                  />
-                ))}
-              </div>
-            ))
+            skillGroups.map((group) => {
+              const isRubric = group.criteria.every((c) =>
+                gradingLevels.includes(c.name),
+              );
+              return (
+                <div key={group.skill} className="space-y-3">
+                  {group.skill && (
+                    <div className="flex items-center gap-3">
+                      <h3 className="text-base font-semibold text-foreground">{group.skill}</h3>
+                      <div className="flex-1 h-px bg-border" />
+                    </div>
+                  )}
+                  {isRubric ? (
+                    <RubricSkillCard
+                      criteria={group.criteria}
+                      gradingLevels={gradingLevels}
+                    />
+                  ) : (
+                    group.criteria.map((criterion) => (
+                      <CriterionEditor
+                        key={criterion.id}
+                        criterion={criterion}
+                        assessmentId={assessment.id}
+                        gradingLevels={gradingLevels}
+                        onDelete={handleDeleteCriterion}
+                      />
+                    ))
+                  )}
+                </div>
+              );
+            })
           ) : (
             assessment.criteria.map((criterion) => (
               <CriterionEditor

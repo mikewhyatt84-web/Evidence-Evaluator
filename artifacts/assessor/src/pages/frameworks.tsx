@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent } from "react";
 import { Link } from "wouter";
-import { ArrowLeft, Plus, Trash2, Sparkles, Lock, Copy, GripVertical, Pencil } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Sparkles, Lock, Copy, Pencil } from "lucide-react";
 import {
   useListFrameworks,
   useCreateFramework,
@@ -51,18 +51,13 @@ const DEFAULT_GRADING_LEVELS = [
   "Needs Improvement",
 ];
 
-interface DraftDescriptor {
-  text: string;
-}
-
 interface DraftSkill {
   name: string;
-  evidenceDescription: string;
-  descriptors: DraftDescriptor[];
+  rubric: Record<string, string>; // grade level label → description
 }
 
-function emptySkill(): DraftSkill {
-  return { name: "", evidenceDescription: "", descriptors: [{ text: "" }] };
+function emptySkill(levels: string[]): DraftSkill {
+  return { name: "", rubric: Object.fromEntries(levels.map((l) => [l, ""])) };
 }
 
 export default function FrameworksPage() {
@@ -78,7 +73,7 @@ export default function FrameworksPage() {
   const [description, setDescription] = useState("");
   const [role, setRole] = useState("");
   const [gradingScale, setGradingScale] = useState<string[]>(DEFAULT_GRADING_LEVELS);
-  const [skills, setSkills] = useState<DraftSkill[]>([emptySkill()]);
+  const [skills, setSkills] = useState<DraftSkill[]>([emptySkill(DEFAULT_GRADING_LEVELS)]);
 
   const reset = () => {
     setEditingId(null);
@@ -86,22 +81,47 @@ export default function FrameworksPage() {
     setDescription("");
     setRole("");
     setGradingScale(DEFAULT_GRADING_LEVELS);
-    setSkills([emptySkill()]);
+    setSkills([emptySkill(DEFAULT_GRADING_LEVELS)]);
   };
 
-  /* ---- grading scale helpers ---- */
-  const addLevel = () => setGradingScale((p) => [...p, ""]);
-  const removeLevel = (i: number) => setGradingScale((p) => p.filter((_, j) => j !== i));
-  const updateLevel = (i: number, val: string) =>
-    setGradingScale((p) => p.map((l, j) => (j === i ? val : l)));
+  /* ---- grading scale helpers (sync rubric keys on each change) ---- */
+  const addLevel = () => {
+    const newLabel = "";
+    setGradingScale((p) => [...p, newLabel]);
+    setSkills((p) => p.map((s) => ({ ...s, rubric: { ...s.rubric, [newLabel]: "" } })));
+  };
 
-  /* ---- skill-level helpers ---- */
-  const addSkill = () => setSkills((p) => [...p, emptySkill()]);
+  const removeLevel = (i: number) => {
+    const label = gradingScale[i];
+    setGradingScale((p) => p.filter((_, j) => j !== i));
+    setSkills((p) =>
+      p.map((s) => {
+        const r = { ...s.rubric };
+        delete r[label];
+        return { ...s, rubric: r };
+      }),
+    );
+  };
+
+  const updateLevel = (i: number, val: string) => {
+    const oldLabel = gradingScale[i];
+    setGradingScale((p) => p.map((l, j) => (j === i ? val : l)));
+    setSkills((p) =>
+      p.map((s) => {
+        const r: Record<string, string> = {};
+        for (const [k, v] of Object.entries(s.rubric)) {
+          r[k === oldLabel ? val : k] = v;
+        }
+        return { ...s, rubric: r };
+      }),
+    );
+  };
+
+  /* ---- skill helpers ---- */
+  const addSkill = () => setSkills((p) => [...p, emptySkill(gradingScale)]);
   const removeSkill = (si: number) => setSkills((p) => p.filter((_, i) => i !== si));
   const updateSkillName = (si: number, val: string) =>
     setSkills((p) => p.map((s, i) => (i === si ? { ...s, name: val } : s)));
-  const updateSkillEvidenceDescription = (si: number, val: string) =>
-    setSkills((p) => p.map((s, i) => (i === si ? { ...s, evidenceDescription: val } : s)));
   const moveSkillUp = (si: number) => {
     if (si === 0) return;
     setSkills((p) => { const n = [...p]; [n[si - 1], n[si]] = [n[si], n[si - 1]]; return n; });
@@ -112,24 +132,10 @@ export default function FrameworksPage() {
       const n = [...p]; [n[si], n[si + 1]] = [n[si + 1], n[si]]; return n;
     });
   };
-
-  /* ---- descriptor-level helpers ---- */
-  const addDescriptor = (si: number) =>
-    setSkills((p) =>
-      p.map((s, i) => i === si ? { ...s, descriptors: [...s.descriptors, { text: "" }] } : s),
-    );
-  const removeDescriptor = (si: number, di: number) =>
+  const updateRubric = (si: number, level: string, val: string) =>
     setSkills((p) =>
       p.map((s, i) =>
-        i === si ? { ...s, descriptors: s.descriptors.filter((_, j) => j !== di) } : s,
-      ),
-    );
-  const updateDescriptor = (si: number, di: number, val: string) =>
-    setSkills((p) =>
-      p.map((s, i) =>
-        i === si
-          ? { ...s, descriptors: s.descriptors.map((d, j) => (j === di ? { text: val } : d)) }
-          : s,
+        i === si ? { ...s, rubric: { ...s.rubric, [level]: val } } : s,
       ),
     );
 
@@ -144,30 +150,31 @@ export default function FrameworksPage() {
       criteria: Array<{ name: string; skill?: string; descriptor: string }>;
     },
   ) => {
-    const grouped: Record<string, { descs: DraftDescriptor[]; evidenceDescription: string }> = {};
+    const fwLevels =
+      fw.gradingLevels && fw.gradingLevels.length > 0
+        ? fw.gradingLevels
+        : DEFAULT_GRADING_LEVELS;
+
+    const grouped: Record<string, Record<string, string>> = {};
     for (const c of fw.criteria) {
       const sn = c.skill ?? "";
-      if (!grouped[sn]) grouped[sn] = { descs: [], evidenceDescription: c.descriptor !== c.name ? c.descriptor : "" };
-      grouped[sn].descs.push({ text: c.name });
+      if (!grouped[sn]) grouped[sn] = {};
+      grouped[sn][c.name] = c.descriptor;
     }
+
     const draftSkills: DraftSkill[] =
       Object.keys(grouped).length > 0
-        ? Object.entries(grouped).map(([sn, { descs, evidenceDescription }]) => ({
+        ? Object.entries(grouped).map(([sn, rubricFromCriteria]) => ({
             name: sn,
-            evidenceDescription,
-            descriptors: descs,
+            rubric: Object.fromEntries(fwLevels.map((l) => [l, rubricFromCriteria[l] ?? ""])),
           }))
-        : [emptySkill()];
+        : [emptySkill(fwLevels)];
 
     setEditingId(id);
     setName(id ? fw.name : `${fw.name} (copy)`);
     setDescription(fw.description);
     setRole(fw.role ?? "");
-    setGradingScale(
-      fw.gradingLevels && fw.gradingLevels.length > 0
-        ? fw.gradingLevels
-        : DEFAULT_GRADING_LEVELS,
-    );
+    setGradingScale(fwLevels);
     setSkills(draftSkills);
     setOpen(true);
   };
@@ -179,17 +186,25 @@ export default function FrameworksPage() {
     const levels = gradingScale.map((l) => l.trim()).filter(Boolean);
     if (levels.length < 2) { toast.error("Add at least 2 grading scale levels"); return; }
 
-    const flatCriteria = skills.flatMap((s) =>
-      s.descriptors
-        .map((d) => ({
-          name: d.text.trim(),
-          skill: s.name.trim(),
-          descriptor: s.evidenceDescription.trim() || d.text.trim(),
-          weight: 1,
-        }))
-        .filter((c) => c.name),
+    const skillsWithoutDescriptions = skills.filter(
+      (s) => !Object.values(s.rubric).some((v) => v.trim()),
     );
-    if (flatCriteria.length === 0) { toast.error("Add at least one evidence descriptor"); return; }
+    if (skillsWithoutDescriptions.length > 0) {
+      toast.error("Each skill needs at least one rubric description");
+      return;
+    }
+
+    const flatCriteria = skills.flatMap((s) =>
+      levels
+        .filter((level) => s.rubric[level]?.trim())
+        .map((level) => ({
+          name: level,
+          skill: s.name.trim(),
+          descriptor: s.rubric[level].trim(),
+          weight: levels.length - levels.indexOf(level),
+        })),
+    );
+    if (flatCriteria.length === 0) { toast.error("Add at least one rubric description"); return; }
 
     const payload = {
       name: trimmedName,
@@ -251,7 +266,7 @@ export default function FrameworksPage() {
                 <DialogDescription>
                   {editingId
                     ? "Changes apply to future assessments only."
-                    : "Define a grading scale, then add skills and their evidence descriptors."}
+                    : "Define a grading scale, then add skills with rubric descriptions for each level."}
                 </DialogDescription>
               </DialogHeader>
 
@@ -300,7 +315,7 @@ export default function FrameworksPage() {
                     <div>
                       <Label>Grading Scale</Label>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        Levels evaluators will choose from for each descriptor (highest → lowest)
+                        Levels used to grade each skill (highest → lowest). Define these first.
                       </p>
                     </div>
                     <Button type="button" variant="outline" size="sm" onClick={addLevel}>
@@ -312,7 +327,7 @@ export default function FrameworksPage() {
                       <div key={i} className="flex items-center gap-2 px-3 py-2">
                         <span className="text-xs text-muted-foreground w-5 shrink-0 text-right">{i + 1}</span>
                         <Input
-                          placeholder={`Level ${i + 1}`}
+                          placeholder={`Level ${i + 1} (e.g. Highly Proficient)`}
                           value={level}
                           onChange={(e: ChangeEvent<HTMLInputElement>) => updateLevel(i, e.target.value)}
                           className="flex-1 h-8 text-sm border-0 shadow-none focus-visible:ring-0 bg-transparent px-1"
@@ -333,13 +348,13 @@ export default function FrameworksPage() {
                   </div>
                 </div>
 
-                {/* Skills + Descriptors */}
+                {/* Skills + Rubric */}
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
                       <Label>Skills</Label>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        Add skills, then write evidence descriptors under each
+                        For each skill, write a description per grading level
                       </p>
                     </div>
                     <Button type="button" variant="outline" size="sm" onClick={addSkill}>
@@ -358,7 +373,7 @@ export default function FrameworksPage() {
                             className="disabled:opacity-30 hover:text-foreground leading-none text-xs">▼</button>
                         </div>
                         <Input
-                          placeholder={`Skill name (e.g. Communication: Non-Verbal)`}
+                          placeholder="Skill name (e.g. Communication: Non-Verbal)"
                           value={skill.name}
                           onChange={(e: ChangeEvent<HTMLInputElement>) => updateSkillName(si, e.target.value)}
                           className="flex-1 h-8 text-sm font-medium bg-transparent border-0 shadow-none focus-visible:ring-0 px-0"
@@ -371,51 +386,35 @@ export default function FrameworksPage() {
                         )}
                       </div>
 
-                      {/* Evidence Description for this skill */}
-                      <div className="px-3 py-2.5 border-b border-border/40 bg-blue-50/40">
-                        <label className="text-xs font-medium text-blue-700 mb-1 block">
-                          Evidence Description
-                        </label>
-                        <Textarea
-                          placeholder="Describe what observable evidence looks like for this skill (guides the evaluator during observation)…"
-                          value={skill.evidenceDescription}
-                          onChange={(e: ChangeEvent<HTMLTextAreaElement>) =>
-                            updateSkillEvidenceDescription(si, e.target.value)
-                          }
-                          rows={2}
-                          className="text-sm resize-none border-blue-200 bg-white focus-visible:ring-blue-300"
-                        />
-                      </div>
-
-                      {/* Evidence Descriptors */}
-                      <div className="divide-y divide-border/40">
-                        {skill.descriptors.map((d, di) => (
-                          <div key={di} className="flex items-center gap-2 px-3 py-2">
-                            <GripVertical className="h-4 w-4 text-muted-foreground shrink-0" />
-                            <Input
-                              placeholder={`Evidence descriptor ${di + 1} (what strong evidence looks like)`}
-                              value={d.text}
-                              onChange={(e: ChangeEvent<HTMLInputElement>) => updateDescriptor(si, di, e.target.value)}
-                              className="flex-1 text-sm"
-                            />
-                            {skill.descriptors.length > 1 && (
-                              <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0"
-                                onClick={() => removeDescriptor(si, di)}>
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </Button>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-
-                      {/* Add descriptor */}
-                      <div className="px-3 py-1.5 border-t border-border/40">
-                        <Button type="button" variant="ghost" size="sm"
-                          className="w-full text-muted-foreground text-xs h-7"
-                          onClick={() => addDescriptor(si)}>
-                          <Plus className="h-3 w-3 mr-1" /> Add descriptor
-                        </Button>
-                      </div>
+                      {/* Rubric rows — one per grading level */}
+                      {gradingScale.length === 0 ? (
+                        <div className="px-4 py-3 text-xs text-muted-foreground italic">
+                          Add grading scale levels above first.
+                        </div>
+                      ) : (
+                        <div className="divide-y divide-border/40">
+                          {gradingScale.map((level, li) => (
+                            <div key={li} className="flex items-stretch">
+                              {/* Level label */}
+                              <div className="w-40 shrink-0 px-3 py-2.5 bg-muted/20 border-r border-border/40 flex items-start">
+                                <span className="text-xs font-semibold text-foreground/70 leading-snug pt-0.5">
+                                  {level || `Level ${li + 1}`}
+                                </span>
+                              </div>
+                              {/* Description textarea */}
+                              <Textarea
+                                placeholder={`What ${level || `Level ${li + 1}`} looks like for this skill…`}
+                                value={skill.rubric[level] ?? ""}
+                                onChange={(e: ChangeEvent<HTMLTextAreaElement>) =>
+                                  updateRubric(si, level, e.target.value)
+                                }
+                                rows={2}
+                                className="flex-1 text-sm resize-none border-0 shadow-none focus-visible:ring-0 bg-transparent rounded-none px-3 py-2.5 min-h-[4rem]"
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -442,15 +441,17 @@ export default function FrameworksPage() {
           </div>
         ) : (
           frameworks?.map((fw) => {
+            const levels = fw.gradingLevels ?? [];
+            const isRubric = levels.length > 0 && fw.criteria.every((c) => levels.includes(c.name));
+
+            // Group by skill
             const bySkill: Record<string, string[]> = {};
             for (const c of fw.criteria) {
               const key = c.skill ?? "";
               if (!bySkill[key]) bySkill[key] = [];
               bySkill[key].push(c.name);
             }
-            const skillGroups = Object.entries(bySkill);
-            const hasSkills = skillGroups.some(([sk]) => sk);
-            const levels = fw.gradingLevels ?? [];
+            const skillNames = Object.keys(bySkill).filter(Boolean);
 
             return (
               <Card key={fw.id}>
@@ -502,9 +503,25 @@ export default function FrameworksPage() {
                   </div>
                 </CardHeader>
                 <CardContent>
-                  {hasSkills ? (
+                  {isRubric ? (
+                    <div className="space-y-1">
+                      <p className="text-xs text-muted-foreground mb-2">
+                        {skillNames.length} skill{skillNames.length !== 1 ? "s" : ""} · rubric grading
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {skillNames.map((sn) => (
+                          <span
+                            key={sn}
+                            className="text-sm px-2.5 py-0.5 rounded-full bg-muted border border-border text-foreground/80"
+                          >
+                            {sn}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ) : skillNames.length > 0 ? (
                     <div className="space-y-3">
-                      {skillGroups.map(([skillName, names]) => (
+                      {Object.entries(bySkill).map(([skillName, names]) => (
                         <div key={skillName}>
                           {skillName && (
                             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-1">
