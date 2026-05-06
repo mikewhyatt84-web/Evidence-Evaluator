@@ -173,7 +173,7 @@ function ClerkProviderWithRoutes() {
       localization={{
         signIn: {
           start: {
-            title: "Welcome to Assessor",
+            title: "Welcome to the Coach Developer Hub",
             subtitle: "Sign in to access your evaluations",
           },
         },

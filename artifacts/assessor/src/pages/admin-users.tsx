@@ -196,7 +196,7 @@ export default function AdminUsersPage() {
           <div className="flex items-center gap-2">
             <Link href="/dashboard" className="flex items-center gap-2">
               <img src={`${import.meta.env.BASE_URL.replace(/\/$/, "")}/logo.png`} alt="Canada Soccer" className="h-9 w-9 object-contain" />
-              <span className="font-bold text-xl text-foreground tracking-tight">Assessor</span>
+              <span className="font-bold text-sm text-foreground tracking-tight leading-tight">Canada Soccer<br /><span className="text-primary">Coach Developer Hub</span></span>
             </Link>
             <Badge variant="outline" className="ml-2 gap-1 border-primary/40 bg-primary/10 text-primary">
               <ShieldCheck className="w-3 h-3" />
