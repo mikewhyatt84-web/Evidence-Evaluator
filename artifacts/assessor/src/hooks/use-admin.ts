@@ -152,6 +152,26 @@ export function useBulkReassignAssessments() {
   });
 }
 
+export type RoleUser = {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: UserRole | null;
+};
+
+export function useUsersByRole(roles: UserRole[]) {
+  const { getToken } = useAuth();
+  const rolesKey = roles.slice().sort().join(",");
+  return useQuery<RoleUser[]>({
+    queryKey: ["users-by-role", rolesKey],
+    queryFn: async () => {
+      const token = await getToken();
+      return api<RoleUser[]>(`/users/by-role?roles=${encodeURIComponent(rolesKey)}`, token);
+    },
+    enabled: roles.length > 0,
+  });
+}
+
 export function useCreateUser() {
   const { getToken } = useAuth();
   const qc = useQueryClient();

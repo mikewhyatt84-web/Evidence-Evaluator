@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request } from "express";
-import { db, assessmentsTable, criteriaTable } from "@workspace/db";
+import { db, assessmentsTable, criteriaTable, usersTable } from "@workspace/db";
 import { and, asc, desc, eq, ilike, or } from "drizzle-orm";
 import {
   CreateAssessmentBody,
@@ -17,6 +17,7 @@ import {
 import { newId } from "../lib/ids";
 import { findFramework } from "../lib/frameworks";
 import { requireAuth } from "../middlewares/auth";
+import { sendAssessmentCreatedNotification } from "../lib/email";
 
 const router: IRouter = Router();
 
@@ -256,6 +257,14 @@ router.post("/assessments", async (req, res) => {
     return;
   }
   const body = parsed.data;
+
+  // Optional: evaluatorUserId passed from the frontend to enable email notification.
+  // It is not part of the Zod schema so we read it directly from req.body.
+  const evaluatorUserId =
+    typeof (req.body as Record<string, unknown>).evaluatorUserId === "string"
+      ? ((req.body as Record<string, unknown>).evaluatorUserId as string)
+      : null;
+
   const fw = await findFramework(body.frameworkId);
   if (!fw) {
     res.status(400).json({ error: "Unknown framework" });
@@ -307,6 +316,28 @@ router.post("/assessments", async (req, res) => {
     .from(criteriaTable)
     .where(eq(criteriaTable.assessmentId, id))
     .orderBy(asc(criteriaTable.order));
+
+  // Send email notification to the Master Coach Developer (fire-and-forget).
+  if (evaluatorUserId) {
+    db.select()
+      .from(usersTable)
+      .where(eq(usersTable.id, evaluatorUserId))
+      .then(([evaluator]) => {
+        if (evaluator?.email) {
+          sendAssessmentCreatedNotification({
+            evaluatorEmail: evaluator.email,
+            evaluatorName: evaluator.name ?? body.evaluatorName,
+            subjectName: body.subjectName,
+            frameworkName: fw.name,
+            course: body.course ?? "",
+            province: body.province ?? "",
+            date,
+            assessmentId: id,
+          }).catch(() => {/* errors already logged inside */});
+        }
+      })
+      .catch(() => {/* non-critical */});
+  }
 
   res.status(201).json(serializeAssessment(created, cs));
 });

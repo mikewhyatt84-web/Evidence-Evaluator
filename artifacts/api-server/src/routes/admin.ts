@@ -1,11 +1,40 @@
 import { Router, type IRouter } from "express";
 import { z } from "zod";
 import { db, usersTable, assessmentsTable, coachingAssignmentsTable } from "@workspace/db";
-import { eq, sql, desc, asc } from "drizzle-orm";
+import { eq, sql, desc, asc, or } from "drizzle-orm";
 import { requireAuth, requireAdmin } from "../middlewares/auth";
 import { newId } from "../lib/ids";
 
 const router: IRouter = Router();
+
+// ---------------------------------------------------------------------------
+// GET /users/by-role?roles=role1,role2
+// Returns users filtered by one or more roles. Accessible to all authenticated users.
+// ---------------------------------------------------------------------------
+const USER_ROLES = ["admin", "master_coach_developer", "coach_developer", "learning_facilitator"] as const;
+type UserRole = (typeof USER_ROLES)[number];
+
+router.get("/users/by-role", requireAuth, async (req, res) => {
+  const rawRoles = typeof req.query.roles === "string" ? req.query.roles : "";
+  const roles = rawRoles
+    .split(",")
+    .map((r) => r.trim())
+    .filter((r): r is UserRole => USER_ROLES.includes(r as UserRole));
+
+  if (roles.length === 0) {
+    res.status(400).json({ error: "Provide at least one valid role in ?roles=" });
+    return;
+  }
+
+  const conditions = roles.map((r) => eq(usersTable.role, r));
+  const rows = await db
+    .select({ id: usersTable.id, name: usersTable.name, email: usersTable.email, role: usersTable.role })
+    .from(usersTable)
+    .where(conditions.length === 1 ? conditions[0] : or(...conditions))
+    .orderBy(asc(usersTable.name));
+
+  res.json(rows);
+});
 
 // Apply auth + admin guard to every route in this router
 router.use("/admin", requireAuth, requireAdmin);

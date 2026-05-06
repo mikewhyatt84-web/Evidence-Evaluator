@@ -6,9 +6,9 @@ import { format } from "date-fns";
 import { Calendar as CalendarIcon, ArrowLeft, ClipboardList } from "lucide-react";
 import { useListFrameworks, useCreateAssessment, getListAssessmentsQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Form,
   FormControl,
@@ -34,6 +34,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { useUsersByRole } from "@/hooks/use-admin";
 
 const CANADIAN_PROVINCES = [
   "Alberta",
@@ -52,9 +53,9 @@ const CANADIAN_PROVINCES = [
 ];
 
 const formSchema = z.object({
-  subjectName: z.string().min(1, "This field is required"),
+  subjectUserId: z.string().min(1, "Please select a Learning Facilitator / Coach Developer"),
   subjectRole: z.string(),
-  evaluatorName: z.string().min(1, "This field is required"),
+  evaluatorUserId: z.string().min(1, "Please select a Master Coach Developer"),
   frameworkId: z.string().min(1, "Please select a framework"),
   date: z.date({ required_error: "Date is required" }),
   course: z.string().min(1, "Course is required"),
@@ -70,12 +71,21 @@ export default function CreateAssessment() {
 
   const { data: frameworks, isLoading: isLoadingFrameworks } = useListFrameworks();
 
+  const { data: subjectUsers, isLoading: isLoadingSubjects } = useUsersByRole([
+    "learning_facilitator",
+    "coach_developer",
+  ]);
+
+  const { data: evaluatorUsers, isLoading: isLoadingEvaluators } = useUsersByRole([
+    "master_coach_developer",
+  ]);
+
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      subjectName: "",
+      subjectUserId: "",
       subjectRole: "",
-      evaluatorName: "",
+      evaluatorUserId: "",
       frameworkId: "",
       date: new Date(),
       course: "",
@@ -97,16 +107,21 @@ export default function CreateAssessment() {
   });
 
   const onSubmit = (values: FormValues) => {
+    const subject = subjectUsers?.find((u) => u.id === values.subjectUserId);
+    const evaluator = evaluatorUsers?.find((u) => u.id === values.evaluatorUserId);
+
     createAssessment.mutate({
       data: {
-        subjectName: values.subjectName,
+        subjectName: subject?.name ?? values.subjectUserId,
         subjectRole: values.subjectRole,
-        evaluatorName: values.evaluatorName,
+        evaluatorName: evaluator?.name ?? values.evaluatorUserId,
         frameworkId: values.frameworkId,
         date: values.date.toISOString(),
         course: values.course,
         province: values.province,
-      }
+        // evaluatorUserId is read directly from req.body on the server for notification
+        evaluatorUserId: values.evaluatorUserId,
+      } as Parameters<typeof createAssessment.mutate>[0]["data"]
     });
   };
 
@@ -173,13 +188,48 @@ export default function CreateAssessment() {
 
                 <FormField
                   control={form.control}
-                  name="subjectName"
+                  name="subjectUserId"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Learning Facilitator / Coach Developer Name</FormLabel>
-                      <FormControl>
-                        <Input placeholder="e.g. Jane Doe" {...field} className="bg-muted/30" />
-                      </FormControl>
+                      <FormLabel>Learning Facilitator / Coach Developer</FormLabel>
+                      <Select
+                        onValueChange={field.onChange}
+                        defaultValue={field.value}
+                        disabled={isLoadingSubjects}
+                      >
+                        <FormControl>
+                          <SelectTrigger className="w-full bg-muted/30">
+                            <SelectValue
+                              placeholder={
+                                isLoadingSubjects
+                                  ? "Loading..."
+                                  : subjectUsers?.length === 0
+                                    ? "No users with this role yet"
+                                    : "Select a person"
+                              }
+                            />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {subjectUsers?.map((u) => (
+                            <SelectItem key={u.id} value={u.id}>
+                              <div className="py-0.5">
+                                <p className="font-medium">{u.name ?? u.email ?? u.id}</p>
+                                {u.role && (
+                                  <p className="text-xs text-muted-foreground capitalize">
+                                    {u.role.replace(/_/g, " ")}
+                                  </p>
+                                )}
+                              </div>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {!isLoadingSubjects && subjectUsers?.length === 0 && (
+                        <FormDescription className="text-amber-600">
+                          No users with the Learning Facilitator or Coach Developer role have been added yet. Add them from the Users admin page.
+                        </FormDescription>
+                      )}
                       <FormMessage />
                     </FormItem>
                   )}
@@ -187,13 +237,41 @@ export default function CreateAssessment() {
 
                 <FormField
                   control={form.control}
-                  name="evaluatorName"
+                  name="evaluatorUserId"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Master Coach Developer Name</FormLabel>
-                      <FormControl>
-                        <Input placeholder="e.g. John Smith" {...field} className="bg-muted/30" />
-                      </FormControl>
+                      <FormLabel>Master Coach Developer</FormLabel>
+                      <Select
+                        onValueChange={field.onChange}
+                        defaultValue={field.value}
+                        disabled={isLoadingEvaluators}
+                      >
+                        <FormControl>
+                          <SelectTrigger className="w-full bg-muted/30">
+                            <SelectValue
+                              placeholder={
+                                isLoadingEvaluators
+                                  ? "Loading..."
+                                  : evaluatorUsers?.length === 0
+                                    ? "No users with this role yet"
+                                    : "Select a person"
+                              }
+                            />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {evaluatorUsers?.map((u) => (
+                            <SelectItem key={u.id} value={u.id}>
+                              <span>{u.name ?? u.email ?? u.id}</span>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {!isLoadingEvaluators && evaluatorUsers?.length === 0 && (
+                        <FormDescription className="text-amber-600">
+                          No users with the Master Coach Developer role have been added yet. Add them from the Users admin page.
+                        </FormDescription>
+                      )}
                       <FormMessage />
                     </FormItem>
                   )}
@@ -207,7 +285,11 @@ export default function CreateAssessment() {
                       <FormItem>
                         <FormLabel>Course</FormLabel>
                         <FormControl>
-                          <Input placeholder="e.g. C Diploma" {...field} className="bg-muted/30" />
+                          <input
+                            className="flex h-10 w-full rounded-md border border-input bg-muted/30 px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                            placeholder="e.g. C Diploma"
+                            {...field}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
