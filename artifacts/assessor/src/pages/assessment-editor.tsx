@@ -528,7 +528,36 @@ export default function AssessmentEditor() {
     }
     skillGroups[seenSkills.get(skill)!].criteria.push(c);
   }
-  const hasSkillGrouping = useCustomScale && skillGroups.some((g) => g.skill);
+  // Skill grouping is active whenever criteria carry a skill label
+  const hasSkillGrouping = skillGroups.some((g) => g.skill !== "");
+
+  // Detect rubric mode: all skill groups share the same set of criterion names
+  // (works for both custom-scale frameworks and built-in rubric frameworks)
+  const isRubricFramework = (() => {
+    if (!hasSkillGrouping || skillGroups.length === 0) return false;
+    if (gradingLevels.length > 0) {
+      return skillGroups.every(
+        (g) => g.criteria.length > 0 && g.criteria.every((c) => gradingLevels.includes(c.name)),
+      );
+    }
+    // Infer from structure: all groups have the identical criterion name set
+    const firstKey = skillGroups[0].criteria
+      .map((c) => c.name)
+      .sort()
+      .join("|");
+    return (
+      skillGroups[0].criteria.length >= 2 &&
+      skillGroups.every((g) => g.criteria.map((c) => c.name).sort().join("|") === firstKey)
+    );
+  })();
+
+  // The ordered list of levels to display in rubric cards
+  const rubricLevels: string[] =
+    isRubricFramework
+      ? gradingLevels.length > 0
+        ? gradingLevels
+        : (skillGroups[0]?.criteria.map((c) => c.name) ?? [])
+      : [];
 
   return (
     <div className="min-h-screen bg-background flex flex-col pb-24">
@@ -631,37 +660,32 @@ export default function AssessmentEditor() {
           </div>
 
           {hasSkillGrouping ? (
-            skillGroups.map((group) => {
-              const isRubric = group.criteria.every((c) =>
-                gradingLevels.includes(c.name),
-              );
-              return (
-                <div key={group.skill} className="space-y-3">
-                  {group.skill && (
-                    <div className="flex items-center gap-3">
-                      <h3 className="text-base font-semibold text-foreground">{group.skill}</h3>
-                      <div className="flex-1 h-px bg-border" />
-                    </div>
-                  )}
-                  {isRubric ? (
-                    <RubricSkillCard
-                      criteria={group.criteria}
+            skillGroups.map((group) => (
+              <div key={group.skill} className="space-y-3">
+                {group.skill && (
+                  <div className="flex items-center gap-3">
+                    <h3 className="text-base font-semibold text-foreground">{group.skill}</h3>
+                    <div className="flex-1 h-px bg-border" />
+                  </div>
+                )}
+                {isRubricFramework ? (
+                  <RubricSkillCard
+                    criteria={group.criteria}
+                    gradingLevels={rubricLevels}
+                  />
+                ) : (
+                  group.criteria.map((criterion) => (
+                    <CriterionEditor
+                      key={criterion.id}
+                      criterion={criterion}
+                      assessmentId={assessment.id}
                       gradingLevels={gradingLevels}
+                      onDelete={handleDeleteCriterion}
                     />
-                  ) : (
-                    group.criteria.map((criterion) => (
-                      <CriterionEditor
-                        key={criterion.id}
-                        criterion={criterion}
-                        assessmentId={assessment.id}
-                        gradingLevels={gradingLevels}
-                        onDelete={handleDeleteCriterion}
-                      />
-                    ))
-                  )}
-                </div>
-              );
-            })
+                  ))
+                )}
+              </div>
+            ))
           ) : (
             assessment.criteria.map((criterion) => (
               <CriterionEditor

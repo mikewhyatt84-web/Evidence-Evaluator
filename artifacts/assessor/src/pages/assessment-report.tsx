@@ -38,7 +38,6 @@ export default function AssessmentReport() {
   }
 
   const gradingLevels: string[] = (assessment.gradingLevels as string[] | undefined) ?? [];
-  const useCustomScale = gradingLevels.length > 0;
 
   // Group criteria by skill
   const skillGroups: { skill: string; criteria: typeof assessment.criteria }[] = [];
@@ -51,7 +50,30 @@ export default function AssessmentReport() {
     }
     skillGroups[seenSkills.get(skill)!].criteria.push(c);
   }
-  const hasSkillGrouping = useCustomScale && skillGroups.some((g) => g.skill);
+  const hasSkillGrouping = skillGroups.some((g) => g.skill !== "");
+
+  // Detect rubric mode: all skill groups share the same criterion name set
+  const isRubricFramework = (() => {
+    if (!hasSkillGrouping || skillGroups.length === 0) return false;
+    if (gradingLevels.length > 0) {
+      return skillGroups.every(
+        (g) => g.criteria.length > 0 && g.criteria.every((c) => gradingLevels.includes(c.name)),
+      );
+    }
+    const firstKey = skillGroups[0].criteria.map((c) => c.name).sort().join("|");
+    return (
+      skillGroups[0].criteria.length >= 2 &&
+      skillGroups.every((g) => g.criteria.map((c) => c.name).sort().join("|") === firstKey)
+    );
+  })();
+
+  const rubricLevels: string[] = isRubricFramework
+    ? gradingLevels.length > 0
+      ? gradingLevels
+      : (skillGroups[0]?.criteria.map((c) => c.name) ?? [])
+    : [];
+
+  const useCustomScale = gradingLevels.length > 0;
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -166,12 +188,9 @@ export default function AssessmentReport() {
             {hasSkillGrouping ? (
               <div className="space-y-10">
                 {skillGroups.map((group) => {
-                  const isRubric = group.criteria.every((c) =>
-                    gradingLevels.includes(c.name),
-                  );
-                  // For rubric skills: use the first criterion that has data as primary
-                  const primaryCriterion = isRubric
-                    ? (gradingLevels
+                  // For rubric skills: use the first criterion (by rubricLevels order) as primary
+                  const primaryCriterion = isRubricFramework
+                    ? (rubricLevels
                         .map((l) => group.criteria.find((c) => c.name === l))
                         .find(Boolean) ?? group.criteria[0])
                     : null;
@@ -185,12 +204,12 @@ export default function AssessmentReport() {
                         </h3>
                       )}
 
-                      {isRubric && primaryCriterion ? (
+                      {isRubricFramework && primaryCriterion ? (
                         /* Rubric-mode: show selected grade + rubric row + evidence */
                         <div className="ml-4 space-y-4">
                           {/* Rubric reference rows */}
                           <div className="border border-gray-200 rounded-lg overflow-hidden divide-y divide-gray-100">
-                            {gradingLevels.map((level) => {
+                            {rubricLevels.map((level) => {
                               const c = group.criteria.find((cr) => cr.name === level);
                               const isSelected = primaryCriterion.grade === level;
                               return (
