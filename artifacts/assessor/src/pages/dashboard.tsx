@@ -71,7 +71,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 
 function GradeBadge({ grade }: { grade?: GradeLevel | null }) {
-  if (!grade) return <Badge variant="outline" className="text-muted-foreground border-muted-foreground">Unassigned</Badge>;
+  if (!grade) return <Badge variant="outline" className="text-muted-foreground border-muted-foreground">Not Graded</Badge>;
   
   const config = {
     outstanding: { label: "Outstanding", color: "bg-green-100 text-green-800 border-green-200" },
