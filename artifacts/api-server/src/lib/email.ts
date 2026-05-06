@@ -1,6 +1,13 @@
 import nodemailer from "nodemailer";
 import { logger } from "./logger";
 
+interface InvitationData {
+  email: string;
+  name: string;
+  role: string;
+  signUpUrl: string;
+}
+
 interface AssessmentNotificationData {
   evaluatorEmail: string;
   evaluatorName: string;
@@ -30,6 +37,60 @@ function createTransport() {
       pass: process.env["SMTP_PASS"],
     },
   });
+}
+
+export async function sendInvitationEmail(data: InvitationData): Promise<void> {
+  const from = process.env["SMTP_FROM"] ?? process.env["SMTP_USER"];
+
+  if (!isSmtpConfigured()) {
+    logger.info({ to: data.email }, "SMTP not configured — skipping invitation email");
+    return;
+  }
+
+  const transport = createTransport();
+
+  const html = `
+    <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #1a1a1a;">
+      <div style="background: #CA1515; padding: 24px 32px; border-radius: 8px 8px 0 0;">
+        <h1 style="color: white; margin: 0; font-size: 20px; font-weight: 700;">
+          Canada Soccer Coach Developer Hub
+        </h1>
+      </div>
+      <div style="background: #ffffff; padding: 32px; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 8px 8px;">
+        <p style="margin: 0 0 16px; font-size: 16px;">Hi ${data.name},</p>
+        <p style="margin: 0 0 8px; color: #374151; line-height: 1.6;">
+          You've been added to the Canada Soccer Coach Developer Hub as <strong>${data.role}</strong>.
+        </p>
+        <p style="margin: 0 0 24px; color: #374151; line-height: 1.6;">
+          Click the button below to set up your account. The link expires in 30 days.
+        </p>
+        <div style="text-align: center; margin-bottom: 24px;">
+          <a href="${data.signUpUrl}"
+             style="display: inline-block; background: #CA1515; color: white; text-decoration: none;
+                    padding: 12px 28px; border-radius: 6px; font-weight: 600; font-size: 15px;">
+            Set up my account
+          </a>
+        </div>
+        <p style="color: #6b7280; font-size: 12px; margin: 0; word-break: break-all;">
+          If the button doesn't work, copy this link into your browser:<br/>
+          <a href="${data.signUpUrl}" style="color: #CA1515;">${data.signUpUrl}</a>
+        </p>
+      </div>
+    </div>
+  `;
+
+  try {
+    await transport.sendMail({
+      from,
+      to: data.email,
+      subject: "You've been invited to Canada Soccer Coach Developer Hub",
+      html,
+    });
+    logger.info({ to: data.email }, "Invitation email sent");
+  } catch (err) {
+    logger.error({ err, to: data.email }, "Failed to send invitation email");
+    throw err;
+  }
 }
 
 export async function sendAssessmentCreatedNotification(

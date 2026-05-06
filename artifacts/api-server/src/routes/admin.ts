@@ -5,6 +5,7 @@ import { eq, sql, desc, asc, or } from "drizzle-orm";
 import { requireAuth, requireAdmin } from "../middlewares/auth";
 import { newId } from "../lib/ids";
 import { createClerkClient } from "@clerk/express";
+import { sendInvitationEmail } from "../lib/email";
 
 const clerkClient = createClerkClient({
   secretKey: process.env.CLERK_SECRET_KEY ?? "",
@@ -124,17 +125,49 @@ router.post("/admin/users", async (req, res) => {
     .values({ id, email, name, role, isAdmin })
     .returning();
 
-  // Send a Clerk invitation so the user can set up their account.
-  // This is fire-and-forget — a failed invitation doesn't fail the request.
+  // Create a Clerk invitation (notify:false = suppress Clerk's own email).
+  // We send our own branded invitation via SMTP using the returned sign-up URL.
+  // Fire-and-forget — a failed invitation doesn't fail the request.
   let invitationSent = false;
   try {
     const domains = (process.env.REPLIT_DOMAINS ?? "").split(",").map((d) => d.trim()).filter(Boolean);
     const redirectUrl = domains[0] ? `https://${domains[0]}/dashboard` : undefined;
-    await clerkClient.invitations.createInvitation({
-      emailAddress: email,
-      ...(redirectUrl ? { redirectUrl } : {}),
+
+    const clerkSecretKey = process.env.CLERK_SECRET_KEY ?? "";
+    const inviteRes = await fetch("https://api.clerk.com/v1/invitations", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${clerkSecretKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        email_address: email,
+        notify: false,
+        ...(redirectUrl ? { redirect_url: redirectUrl } : {}),
+      }),
     });
-    invitationSent = true;
+
+    if (inviteRes.ok) {
+      const invite = await inviteRes.json() as { url?: string };
+      const signUpUrl = invite.url;
+      if (signUpUrl) {
+        const ROLE_LABELS: Record<string, string> = {
+          admin: "Admin",
+          master_coach_developer: "Master Coach Developer",
+          coach_developer: "Coach Developer",
+          learning_facilitator: "Learning Facilitator",
+        };
+        await sendInvitationEmail({
+          email,
+          name: name ?? email,
+          role: ROLE_LABELS[role] ?? role,
+          signUpUrl,
+        });
+        invitationSent = true;
+      }
+    } else {
+      req.log?.warn({ status: inviteRes.status, email }, "Clerk invitation API returned non-ok status");
+    }
   } catch (err) {
     req.log?.warn({ err, email }, "Clerk invitation could not be sent");
   }
