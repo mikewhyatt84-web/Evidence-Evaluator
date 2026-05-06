@@ -280,18 +280,6 @@ export default function FrameworksPage() {
                   />
                 </div>
 
-                {/* Description */}
-                <div className="space-y-2">
-                  <Label htmlFor="fw-desc">Description</Label>
-                  <Textarea
-                    id="fw-desc"
-                    placeholder="Short summary of the framework"
-                    value={description}
-                    onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value)}
-                    rows={2}
-                  />
-                </div>
-
                 {/* Role */}
                 <div className="space-y-2">
                   <Label htmlFor="fw-role">Role</Label>
@@ -305,6 +293,18 @@ export default function FrameworksPage() {
                       ))}
                     </SelectContent>
                   </Select>
+                </div>
+
+                {/* Description */}
+                <div className="space-y-2">
+                  <Label htmlFor="fw-desc">Description</Label>
+                  <Textarea
+                    id="fw-desc"
+                    placeholder="Short summary of the framework"
+                    value={description}
+                    onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value)}
+                    rows={2}
+                  />
                 </div>
 
                 {/* Skills + criteria */}
