@@ -36,6 +36,14 @@ export function clerkProxyMiddleware(): RequestHandler {
     return (_req, _res, next) => next();
   }
 
+  // Use the first entry from REPLIT_DOMAINS as the canonical public domain.
+  // This is the real public hostname that Clerk invitations are issued against.
+  // Falling back to x-forwarded-host then host handles non-Replit deployments.
+  const replitDomain = (process.env.REPLIT_DOMAINS ?? "")
+    .split(",")
+    .map((d) => d.trim())
+    .find(Boolean);
+
   return createProxyMiddleware({
     target: CLERK_FAPI,
     changeOrigin: true,
@@ -44,8 +52,15 @@ export function clerkProxyMiddleware(): RequestHandler {
     on: {
       proxyReq: (proxyReq, req) => {
         const protocol = req.headers["x-forwarded-proto"] || "https";
-        const host = req.headers.host || "";
-        const proxyUrl = `${protocol}://${host}${CLERK_PROXY_PATH}`;
+        // Prefer the real public domain; fall back to forwarded/host headers
+        const host =
+          replitDomain ||
+          (Array.isArray(req.headers["x-forwarded-host"])
+            ? req.headers["x-forwarded-host"][0]
+            : req.headers["x-forwarded-host"]) ||
+          req.headers.host ||
+          "";
+        const proxyUrl = `https://${host}${CLERK_PROXY_PATH}`;
 
         proxyReq.setHeader("Clerk-Proxy-Url", proxyUrl);
         proxyReq.setHeader("Clerk-Secret-Key", secretKey);
