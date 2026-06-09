@@ -22,7 +22,7 @@ export type AdminUser = {
   draftCount: number;
   completeCount: number;
   invitationSent?: boolean;
-  invitationStatus?: "sent" | "existing_account" | "failed";
+  invitationStatus?: "sent" | "failed";
 };
 
 export type CreateUserInput = {

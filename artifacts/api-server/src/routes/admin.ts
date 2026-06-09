@@ -134,83 +134,89 @@ router.post("/admin/users", async (req, res) => {
   // Fire-and-forget — a failed invitation doesn't fail the request.
   //
   // invitationStatus values:
-  //   "sent"             — invitation email delivered
-  //   "existing_account" — email already has a Clerk account; no invite needed
-  //   "failed"           — unexpected error
-  let invitationStatus: "sent" | "existing_account" | "failed" = "failed";
+  //   "sent"   — invitation email delivered
+  //   "failed" — unexpected error
+  let invitationStatus: "sent" | "failed" = "failed";
   try {
     const domains = (process.env.REPLIT_DOMAINS ?? "").split(",").map((d) => d.trim()).filter(Boolean);
     const redirectUrl = domains[0] ? `https://${domains[0]}/sign-up` : undefined;
-
     const clerkSecretKey = process.env.CLERK_SECRET_KEY ?? "";
-    const inviteRes = await fetch("https://api.clerk.com/v1/invitations", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${clerkSecretKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        email_address: email,
-        notify: false,
-        ...(redirectUrl ? { redirect_url: redirectUrl } : {}),
-      }),
-    });
 
-    if (inviteRes.ok) {
+    const ROLE_LABELS: Record<string, string> = {
+      admin: "Admin",
+      master_coach_developer: "Master Coach Developer",
+      coach_developer: "Coach Developer",
+      learning_facilitator: "Learning Facilitator",
+    };
+
+    /** Try to create a Clerk invitation and send our branded email. */
+    async function tryInvite(): Promise<boolean> {
+      const inviteRes = await fetch("https://api.clerk.com/v1/invitations", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${clerkSecretKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email_address: email,
+          notify: false,
+          ...(redirectUrl ? { redirect_url: redirectUrl } : {}),
+        }),
+      });
+      if (!inviteRes.ok) return false;
       const invite = await inviteRes.json() as { url?: string };
-      const signUpUrl = invite.url;
-      if (signUpUrl) {
-        const ROLE_LABELS: Record<string, string> = {
-          admin: "Admin",
-          master_coach_developer: "Master Coach Developer",
-          coach_developer: "Coach Developer",
-          learning_facilitator: "Learning Facilitator",
-        };
-        await sendInvitationEmail({
-          email,
-          name: name ?? email,
-          role: ROLE_LABELS[role] ?? role,
-          signUpUrl,
-        });
-        invitationStatus = "sent";
-      }
+      if (!invite.url) return false;
+      await sendInvitationEmail({
+        email,
+        name: name ?? email,
+        role: ROLE_LABELS[role] ?? role,
+        signUpUrl: invite.url,
+      });
+      return true;
+    }
+
+    /** Look up a Clerk user by email and delete them. Returns true if deleted. */
+    async function deleteOrphanedClerkUser(): Promise<boolean> {
+      const searchRes = await fetch(
+        `https://api.clerk.com/v1/users?email_address=${encodeURIComponent(email)}&limit=5`,
+        { headers: { Authorization: `Bearer ${clerkSecretKey}` } },
+      );
+      if (!searchRes.ok) return false;
+      const users = await searchRes.json() as Array<{ id: string }>;
+      if (!users.length) return false;
+      // Delete all matching Clerk accounts for this email
+      await Promise.all(
+        users.map((u) =>
+          fetch(`https://api.clerk.com/v1/users/${u.id}`, {
+            method: "DELETE",
+            headers: { Authorization: `Bearer ${clerkSecretKey}` },
+          }),
+        ),
+      );
+      req.log?.info({ email, count: users.length }, "Deleted orphaned Clerk account(s) before re-invite");
+      return true;
+    }
+
+    // First attempt
+    const firstTry = await tryInvite();
+    if (firstTry) {
+      invitationStatus = "sent";
     } else {
-      let clerkError: unknown;
-      try { clerkError = await inviteRes.json(); } catch { clerkError = null; }
-
-      // Clerk returns 400 + error code "duplicate_record" or similar when the
-      // email already belongs to an existing account in this Clerk instance.
-      const errorCodes: string[] = [];
-      if (
-        clerkError &&
-        typeof clerkError === "object" &&
-        "errors" in clerkError &&
-        Array.isArray((clerkError as { errors: unknown[] }).errors)
-      ) {
-        for (const e of (clerkError as { errors: Array<{ code?: string }> }).errors) {
-          if (typeof e?.code === "string") errorCodes.push(e.code);
+      // Invitation failed — most likely an orphaned Clerk account from a
+      // previous delete. Clean it up and retry once.
+      const cleaned = await deleteOrphanedClerkUser();
+      if (cleaned) {
+        const retried = await tryInvite();
+        if (retried) {
+          invitationStatus = "sent";
+        } else {
+          req.log?.warn({ email }, "Invitation still failed after cleaning up orphaned Clerk account");
         }
-      }
-
-      const isExistingAccount =
-        inviteRes.status === 400 &&
-        (errorCodes.some((c) =>
-          c === "duplicate_record" ||
-          c === "form_identifier_exists" ||
-          c === "already_a_member",
-        ) ||
-          errorCodes.length === 0); // 400 with no parseable codes is almost always "already exists"
-
-      if (isExistingAccount) {
-        invitationStatus = "existing_account";
-        req.log?.info({ email }, "User already has a Clerk account; no invitation needed");
       } else {
-        invitationStatus = "failed";
-        req.log?.warn({ status: inviteRes.status, email, clerkError }, "Clerk invitation API returned non-ok status");
+        req.log?.warn({ email }, "Clerk invitation failed and no orphaned account found to clean up");
       }
     }
   } catch (err) {
-    invitationStatus = "failed";
     req.log?.warn({ err, email }, "Clerk invitation could not be sent");
   }
 

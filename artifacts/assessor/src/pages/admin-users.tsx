@@ -717,9 +717,7 @@ function AddUserCard() {
           const description =
             status === "sent"
               ? `Invitation email sent to ${created.email}.`
-              : status === "existing_account"
-                ? `${displayName} already has an account and can sign in directly.`
-                : `${displayName} has been added. The invitation email could not be sent — check that SMTP is configured.`;
+              : `${displayName} has been added. The invitation email could not be sent — check that SMTP is configured.`;
           toast({
             title: "User added",
             description,
