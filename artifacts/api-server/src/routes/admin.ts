@@ -86,6 +86,7 @@ router.get("/admin/users", async (_req, res) => {
       isAdmin: u.isAdmin,
       role: u.role ?? null,
       province: u.province ?? null,
+      courses: u.courses ?? [],
       createdAt: u.createdAt.toISOString(),
       assessmentCount: c.total,
       draftCount: c.drafts,
@@ -109,6 +110,7 @@ const createUserSchema = z.object({
   name: z.string().min(1),
   role: z.enum(["admin", "master_coach_developer", "coach_developer", "learning_facilitator"]),
   province: z.string().optional(),
+  courses: z.array(z.string()).optional(),
 });
 
 router.post("/admin/users", async (req, res) => {
@@ -117,14 +119,14 @@ router.post("/admin/users", async (req, res) => {
     res.status(400).json({ error: "Invalid body", details: parsed.error.issues });
     return;
   }
-  const { email, name, role, province } = parsed.data;
+  const { email, name, role, province, courses } = parsed.data;
 
   const id = newId();
   const isAdmin = role === "admin";
 
   const [created] = await db
     .insert(usersTable)
-    .values({ id, email, name, role, isAdmin, province: province ?? null })
+    .values({ id, email, name, role, isAdmin, province: province ?? null, courses: courses ?? [] })
     .returning();
 
   // Create a Clerk invitation (notify:false = suppress Clerk's own email).
@@ -181,6 +183,7 @@ router.post("/admin/users", async (req, res) => {
     role: created.role,
     isAdmin: created.isAdmin,
     province: created.province ?? null,
+    courses: created.courses ?? [],
     createdAt: created.createdAt.toISOString(),
     invitationSent,
   });
@@ -286,6 +289,7 @@ const updateUserSchema = z.object({
   name: z.string().min(1).optional(),
   role: z.enum(["admin", "master_coach_developer", "coach_developer", "learning_facilitator"]).optional(),
   province: z.string().nullable().optional(),
+  courses: z.array(z.string()).nullable().optional(),
 });
 
 router.patch("/admin/users/:id", async (req, res) => {
@@ -295,9 +299,9 @@ router.patch("/admin/users/:id", async (req, res) => {
     res.status(400).json({ error: "Invalid body", details: parsed.error.issues });
     return;
   }
-  const { isAdmin: nextIsAdmin, name, role, province } = parsed.data;
+  const { isAdmin: nextIsAdmin, name, role, province, courses } = parsed.data;
 
-  if (nextIsAdmin === undefined && name === undefined && role === undefined && province === undefined) {
+  if (nextIsAdmin === undefined && name === undefined && role === undefined && province === undefined && courses === undefined) {
     res.status(400).json({ error: "At least one field is required" });
     return;
   }
@@ -326,6 +330,7 @@ router.patch("/admin/users/:id", async (req, res) => {
       ...(name !== undefined && { name }),
       ...(role !== undefined && { role }),
       ...(province !== undefined && { province }),
+      ...(courses !== undefined && { courses }),
     })
     .where(eq(usersTable.id, id))
     .returning();
@@ -337,6 +342,7 @@ router.patch("/admin/users/:id", async (req, res) => {
     isAdmin: updated.isAdmin,
     role: updated.role ?? null,
     province: updated.province ?? null,
+    courses: updated.courses ?? [],
     createdAt: updated.createdAt.toISOString(),
   });
 });

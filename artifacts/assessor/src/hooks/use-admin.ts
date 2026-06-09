@@ -16,6 +16,7 @@ export type AdminUser = {
   isAdmin: boolean;
   role: UserRole | null;
   province: string | null;
+  courses: string[];
   createdAt: string;
   assessmentCount: number;
   draftCount: number;
@@ -28,6 +29,7 @@ export type CreateUserInput = {
   name: string;
   role: UserRole;
   province?: string;
+  courses?: string[];
 };
 
 export type UpdateUserInput = {
@@ -36,6 +38,7 @@ export type UpdateUserInput = {
   name?: string;
   role?: UserRole;
   province?: string | null;
+  courses?: string[] | null;
 };
 
 export type AdminUsersResponse = {

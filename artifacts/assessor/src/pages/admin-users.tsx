@@ -15,8 +15,12 @@ import {
   Trash2,
   Pencil,
   MapPin,
+  BookOpen,
+  Check,
+  ChevronsUpDown,
 } from "lucide-react";
 
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -68,6 +72,11 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   DropdownMenu,
@@ -116,6 +125,19 @@ const CANADIAN_PROVINCES = [
   "Yukon",
 ];
 
+const COURSES = [
+  "Active Start",
+  "Fundamentals",
+  "Learning to Train",
+  "Soccer for Life",
+  "Children's Diploma",
+  "Goalkeeper Diploma",
+  "C Diploma",
+  "B Diploma",
+  "A Diploma",
+  "Pro Diploma",
+];
+
 function roleLabel(role: UserRole | null | undefined, isAdmin: boolean): string {
   if (role) return ROLE_OPTIONS.find((r) => r.value === role)?.label ?? role;
   return isAdmin ? "Admin" : "Evaluator";
@@ -148,6 +170,90 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 // ---------------------------------------------------------------------------
+// MultiSelect
+// ---------------------------------------------------------------------------
+
+function MultiSelect({
+  options,
+  value,
+  onChange,
+  placeholder,
+  className,
+}: {
+  options: string[];
+  value: string[];
+  onChange: (value: string[]) => void;
+  placeholder?: string;
+  className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+
+  const toggle = (option: string) => {
+    onChange(
+      value.includes(option)
+        ? value.filter((v) => v !== option)
+        : [...value, option],
+    );
+  };
+
+  const label =
+    value.length === 0
+      ? (placeholder ?? "Select…")
+      : value.length === 1
+        ? value[0]
+        : `${value.length} selected`;
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          variant="outline"
+          role="combobox"
+          aria-expanded={open}
+          className={cn("justify-between font-normal", className)}
+        >
+          <span className="truncate">{label}</span>
+          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        className="p-1 w-[var(--radix-popover-trigger-width)] max-h-72 overflow-y-auto"
+        align="start"
+      >
+        {value.length > 0 && (
+          <button
+            onClick={() => onChange([])}
+            className="w-full text-left px-2 py-1.5 text-xs text-muted-foreground hover:bg-muted/50 rounded mb-1"
+          >
+            Clear selection
+          </button>
+        )}
+        {options.map((option) => {
+          const selected = value.includes(option);
+          return (
+            <button
+              key={option}
+              onClick={() => toggle(option)}
+              className="w-full flex items-center gap-2 px-2 py-1.5 text-sm hover:bg-muted/50 rounded text-left"
+            >
+              <div
+                className={cn(
+                  "w-4 h-4 rounded border flex items-center justify-center shrink-0",
+                  selected ? "bg-primary border-primary" : "border-border",
+                )}
+              >
+                {selected && <Check className="w-3 h-3 text-white" />}
+              </div>
+              {option}
+            </button>
+          );
+        })}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // User Profile Sheet
 // ---------------------------------------------------------------------------
 
@@ -169,6 +275,7 @@ function UserProfileSheet({
   const [editName, setEditName] = useState("");
   const [editRole, setEditRole] = useState<UserRole | "">("");
   const [editProvince, setEditProvince] = useState("");
+  const [editCourses, setEditCourses] = useState<string[]>([]);
   const [profileDirty, setProfileDirty] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
 
@@ -177,6 +284,7 @@ function UserProfileSheet({
       setEditName(user.name ?? "");
       setEditRole(user.role ?? "");
       setEditProvince(user.province ?? "");
+      setEditCourses(user.courses ?? []);
       setProfileDirty(false);
     }
   }, [user?.id]);
@@ -191,6 +299,7 @@ function UserProfileSheet({
         name: editName.trim() || undefined,
         role: (editRole as UserRole) || undefined,
         province: editProvince || null,
+        courses: editCourses,
       },
       {
         onSuccess: () => {
@@ -344,6 +453,33 @@ function UserProfileSheet({
                     </div>
                   </div>
 
+                  <div className="flex flex-col gap-1.5">
+                    <Label>Courses</Label>
+                    <MultiSelect
+                      options={COURSES}
+                      value={editCourses}
+                      onChange={(v) => {
+                        setEditCourses(v);
+                        setProfileDirty(true);
+                      }}
+                      placeholder="No courses selected"
+                      className="w-full"
+                    />
+                    {editCourses.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {editCourses.map((c) => (
+                          <Badge
+                            key={c}
+                            variant="secondary"
+                            className="text-xs gap-1"
+                          >
+                            {c}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
                   {profileDirty && (
                     <div className="flex justify-end gap-2">
                       <Button
@@ -353,6 +489,7 @@ function UserProfileSheet({
                           setEditName(user.name ?? "");
                           setEditRole(user.role ?? "");
                           setEditProvince(user.province ?? "");
+                          setEditCourses(user.courses ?? []);
                           setProfileDirty(false);
                         }}
                         disabled={updateUser.isPending}
@@ -537,16 +674,19 @@ const EMPTY_FORM = {
   name: "",
   role: "" as UserRole | "",
   province: "",
+  courses: [] as string[],
 };
 
 function AddUserCard() {
   const { toast } = useToast();
   const createUser = useCreateUser();
   const [form, setForm] = useState(EMPTY_FORM);
-  const [errors, setErrors] = useState<Partial<Record<keyof typeof EMPTY_FORM, string>>>({});
+  const [errors, setErrors] = useState<
+    Partial<Record<"email" | "name" | "role", string>>
+  >({});
 
   function validate() {
-    const next: Partial<Record<keyof typeof EMPTY_FORM, string>> = {};
+    const next: Partial<Record<"email" | "name" | "role", string>> = {};
     if (
       !form.email.trim() ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())
@@ -568,6 +708,7 @@ function AddUserCard() {
         name: form.name.trim(),
         role: form.role as UserRole,
         province: form.province || undefined,
+        courses: form.courses.length > 0 ? form.courses : undefined,
       },
       {
         onSuccess: (created) => {
@@ -700,6 +841,26 @@ function AddUserCard() {
             </div>
           </div>
 
+          <div className="mt-4 flex flex-col gap-1.5">
+            <Label>Courses</Label>
+            <MultiSelect
+              options={COURSES}
+              value={form.courses}
+              onChange={(v) => setForm((f) => ({ ...f, courses: v }))}
+              placeholder="No courses (optional)"
+              className="w-full"
+            />
+            {form.courses.length > 0 && (
+              <div className="flex flex-wrap gap-1 mt-1">
+                {form.courses.map((c) => (
+                  <Badge key={c} variant="secondary" className="text-xs gap-1">
+                    {c}
+                  </Badge>
+                ))}
+              </div>
+            )}
+          </div>
+
           <div className="mt-4 flex justify-end">
             <Button
               type="submit"
@@ -739,6 +900,7 @@ export default function AdminUsersPage() {
 
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
   const [provinceFilter, setProvinceFilter] = useState<string>("__all__");
+  const [coursesFilter, setCoursesFilter] = useState<string[]>([]);
   const [reassignTarget, setReassignTarget] = useState<AdminUser | null>(null);
   const [reassignTo, setReassignTo] = useState<string>("__unassigned__");
   const [orphanReassignOpen, setOrphanReassignOpen] = useState(false);
@@ -755,7 +917,7 @@ export default function AdminUsersPage() {
       const fresh = userMap.get(selectedUser.id);
       if (fresh) setSelectedUser(fresh);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userMap]);
 
   const availableProvinces = useMemo(
@@ -768,13 +930,20 @@ export default function AdminUsersPage() {
     [users],
   );
 
-  const filteredUsers = useMemo(
-    () =>
-      provinceFilter === "__all__"
-        ? users
-        : users.filter((u) => u.province === provinceFilter),
-    [users, provinceFilter],
-  );
+  const filteredUsers = useMemo(() => {
+    let result = users;
+    if (provinceFilter !== "__all__") {
+      result = result.filter((u) => u.province === provinceFilter);
+    }
+    if (coursesFilter.length > 0) {
+      result = result.filter((u) =>
+        u.courses?.some((c) => coursesFilter.includes(c)),
+      );
+    }
+    return result;
+  }, [users, provinceFilter, coursesFilter]);
+
+  const activeFilters = (provinceFilter !== "__all__" ? 1 : 0) + (coursesFilter.length > 0 ? 1 : 0);
 
   if (!isLoadingMe && me && !me.isAdmin) {
     setLocation("/dashboard");
@@ -966,32 +1135,63 @@ export default function AdminUsersPage() {
         {/* Users table */}
         <Card className="bg-white shadow-sm border-border/50">
           <CardHeader>
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div>
-                <CardTitle className="text-lg font-serif">
-                  Team members
-                </CardTitle>
-                <CardDescription>
-                  {filteredUsers.length} of {users.length}{" "}
-                  {users.length === 1 ? "person" : "people"} shown. Click a row
-                  to view profile.
-                </CardDescription>
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+                <div>
+                  <CardTitle className="text-lg font-serif">
+                    Team members
+                  </CardTitle>
+                  <CardDescription>
+                    {filteredUsers.length} of {users.length}{" "}
+                    {users.length === 1 ? "person" : "people"} shown. Click a
+                    row to view profile.
+                  </CardDescription>
+                </div>
+                {activeFilters > 0 && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-muted-foreground self-start sm:self-auto"
+                    onClick={() => {
+                      setProvinceFilter("__all__");
+                      setCoursesFilter([]);
+                    }}
+                  >
+                    Clear filters ({activeFilters})
+                  </Button>
+                )}
               </div>
-              <div className="flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-muted-foreground shrink-0" />
-                <Select value={provinceFilter} onValueChange={setProvinceFilter}>
-                  <SelectTrigger className="w-52">
-                    <SelectValue placeholder="All provinces" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__all__">All provinces</SelectItem>
-                    {availableProvinces.map((p) => (
-                      <SelectItem key={p} value={p}>
-                        {p}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              {/* Filters row */}
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div className="flex items-center gap-2 flex-1">
+                  <MapPin className="w-4 h-4 text-muted-foreground shrink-0" />
+                  <Select
+                    value={provinceFilter}
+                    onValueChange={setProvinceFilter}
+                  >
+                    <SelectTrigger className="flex-1">
+                      <SelectValue placeholder="All provinces" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__all__">All provinces</SelectItem>
+                      {availableProvinces.map((p) => (
+                        <SelectItem key={p} value={p}>
+                          {p}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex items-center gap-2 flex-1">
+                  <BookOpen className="w-4 h-4 text-muted-foreground shrink-0" />
+                  <MultiSelect
+                    options={COURSES}
+                    value={coursesFilter}
+                    onChange={setCoursesFilter}
+                    placeholder="All courses"
+                    className="flex-1"
+                  />
+                </div>
               </div>
             </div>
           </CardHeader>
@@ -1010,7 +1210,7 @@ export default function AdminUsersPage() {
               <div className="p-8 text-center text-sm text-muted-foreground">
                 {users.length === 0
                   ? "No users yet."
-                  : "No users match this filter."}
+                  : "No users match these filters."}
               </div>
             ) : (
               <Table>
@@ -1019,6 +1219,7 @@ export default function AdminUsersPage() {
                     <TableHead>Name</TableHead>
                     <TableHead>Role</TableHead>
                     <TableHead>Province</TableHead>
+                    <TableHead>Courses</TableHead>
                     <TableHead className="text-right">Assessments</TableHead>
                     <TableHead>Joined</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
@@ -1042,14 +1243,14 @@ export default function AdminUsersPage() {
                                 .toUpperCase()}
                             </div>
                             <div className="flex flex-col min-w-0">
-                              <span className="text-foreground truncate max-w-[160px]">
+                              <span className="text-foreground truncate max-w-[140px]">
                                 {u.name || (
                                   <span className="text-muted-foreground italic">
                                     No name
                                   </span>
                                 )}
                               </span>
-                              <span className="text-xs text-muted-foreground truncate max-w-[160px]">
+                              <span className="text-xs text-muted-foreground truncate max-w-[140px]">
                                 {u.email}
                                 {isSelf && (
                                   <span className="ml-1 text-emerald-700">
@@ -1081,6 +1282,24 @@ export default function AdminUsersPage() {
                         <TableCell className="text-sm text-muted-foreground">
                           {u.province || (
                             <span className="italic text-muted-foreground/50">
+                              —
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          {u.courses && u.courses.length > 0 ? (
+                            <div className="flex items-center gap-1">
+                              <Badge
+                                variant="secondary"
+                                className="text-xs shrink-0"
+                              >
+                                {u.courses.length === 1
+                                  ? u.courses[0]
+                                  : `${u.courses.length} courses`}
+                              </Badge>
+                            </div>
+                          ) : (
+                            <span className="text-sm italic text-muted-foreground/50">
                               —
                             </span>
                           )}
