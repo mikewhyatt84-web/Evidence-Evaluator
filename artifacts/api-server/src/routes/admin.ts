@@ -317,6 +317,23 @@ router.delete("/admin/users/:id", async (req, res) => {
 
   await db.delete(usersTable).where(eq(usersTable.id, id));
 
+  // Also remove the Clerk account so the email can be re-invited later.
+  // Fire-and-forget — a Clerk failure doesn't un-delete the DB record.
+  const clerkSecretKey = process.env.CLERK_SECRET_KEY ?? "";
+  fetch(`https://api.clerk.com/v1/users/${id}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${clerkSecretKey}` },
+  })
+    .then(async (r) => {
+      if (!r.ok) {
+        const body = await r.json().catch(() => null);
+        req.log?.warn({ status: r.status, clerkError: body, userId: id }, "Clerk user delete returned non-ok status");
+      }
+    })
+    .catch((err) => {
+      req.log?.warn({ err, userId: id }, "Clerk user delete request failed");
+    });
+
   res.status(204).end();
 });
 
