@@ -712,11 +712,17 @@ function AddUserCard() {
       },
       {
         onSuccess: (created) => {
+          const status = created.invitationStatus;
+          const displayName = created.name ?? created.email ?? "User";
+          const description =
+            status === "sent"
+              ? `Invitation email sent to ${created.email}.`
+              : status === "existing_account"
+                ? `${displayName} already has an account and can sign in directly.`
+                : `${displayName} has been added. The invitation email could not be sent — check that SMTP is configured.`;
           toast({
             title: "User added",
-            description: created.invitationSent
-              ? `Invitation email sent to ${created.email}.`
-              : `${created.name ?? created.email} has been added. No invitation could be sent.`,
+            description,
           });
           setForm(EMPTY_FORM);
           setErrors({});

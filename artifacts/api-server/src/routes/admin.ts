@@ -132,7 +132,12 @@ router.post("/admin/users", async (req, res) => {
   // Create a Clerk invitation (notify:false = suppress Clerk's own email).
   // We send our own branded invitation via SMTP using the returned sign-up URL.
   // Fire-and-forget — a failed invitation doesn't fail the request.
-  let invitationSent = false;
+  //
+  // invitationStatus values:
+  //   "sent"             — invitation email delivered
+  //   "existing_account" — email already has a Clerk account; no invite needed
+  //   "failed"           — unexpected error
+  let invitationStatus: "sent" | "existing_account" | "failed" = "failed";
   try {
     const domains = (process.env.REPLIT_DOMAINS ?? "").split(",").map((d) => d.trim()).filter(Boolean);
     const redirectUrl = domains[0] ? `https://${domains[0]}/sign-up` : undefined;
@@ -167,12 +172,45 @@ router.post("/admin/users", async (req, res) => {
           role: ROLE_LABELS[role] ?? role,
           signUpUrl,
         });
-        invitationSent = true;
+        invitationStatus = "sent";
       }
     } else {
-      req.log?.warn({ status: inviteRes.status, email }, "Clerk invitation API returned non-ok status");
+      let clerkError: unknown;
+      try { clerkError = await inviteRes.json(); } catch { clerkError = null; }
+
+      // Clerk returns 400 + error code "duplicate_record" or similar when the
+      // email already belongs to an existing account in this Clerk instance.
+      const errorCodes: string[] = [];
+      if (
+        clerkError &&
+        typeof clerkError === "object" &&
+        "errors" in clerkError &&
+        Array.isArray((clerkError as { errors: unknown[] }).errors)
+      ) {
+        for (const e of (clerkError as { errors: Array<{ code?: string }> }).errors) {
+          if (typeof e?.code === "string") errorCodes.push(e.code);
+        }
+      }
+
+      const isExistingAccount =
+        inviteRes.status === 400 &&
+        (errorCodes.some((c) =>
+          c === "duplicate_record" ||
+          c === "form_identifier_exists" ||
+          c === "already_a_member",
+        ) ||
+          errorCodes.length === 0); // 400 with no parseable codes is almost always "already exists"
+
+      if (isExistingAccount) {
+        invitationStatus = "existing_account";
+        req.log?.info({ email }, "User already has a Clerk account; no invitation needed");
+      } else {
+        invitationStatus = "failed";
+        req.log?.warn({ status: inviteRes.status, email, clerkError }, "Clerk invitation API returned non-ok status");
+      }
     }
   } catch (err) {
+    invitationStatus = "failed";
     req.log?.warn({ err, email }, "Clerk invitation could not be sent");
   }
 
@@ -185,7 +223,8 @@ router.post("/admin/users", async (req, res) => {
     province: created.province ?? null,
     courses: created.courses ?? [],
     createdAt: created.createdAt.toISOString(),
-    invitationSent,
+    invitationSent: invitationStatus === "sent",
+    invitationStatus,
   });
 });
 
