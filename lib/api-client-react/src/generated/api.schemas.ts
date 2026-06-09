@@ -95,6 +95,8 @@ export interface AssessmentSummary {
 
 export interface Assessment {
   id: string;
+  /** ID of the user this assessment is assigned to */
+  ownerId?: string | null;
   subjectName: string;
   subjectRole: string;
   evaluatorName: string;

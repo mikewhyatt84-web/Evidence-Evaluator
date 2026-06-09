@@ -72,6 +72,7 @@ function serializeAssessment(
 ) {
   return {
     id: a.id,
+    ownerId: a.ownerId ?? null,
     subjectName: a.subjectName,
     subjectRole: a.subjectRole,
     evaluatorName: a.evaluatorName,

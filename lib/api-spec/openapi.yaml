@@ -434,6 +434,10 @@ components:
       properties:
         id:
           type: string
+        ownerId:
+          type: string
+          nullable: true
+          description: ID of the user this assessment is assigned to
         subjectName:
           type: string
         subjectRole:

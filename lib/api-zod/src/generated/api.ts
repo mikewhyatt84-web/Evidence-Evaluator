@@ -251,6 +251,10 @@ export const GetAssessmentParams = zod.object({
 
 export const GetAssessmentResponse = zod.object({
   id: zod.string(),
+  ownerId: zod
+    .string()
+    .nullish()
+    .describe("ID of the user this assessment is assigned to"),
   subjectName: zod.string(),
   subjectRole: zod.string(),
   evaluatorName: zod.string(),
@@ -349,6 +353,10 @@ export const UpdateAssessmentBody = zod.object({
 
 export const UpdateAssessmentResponse = zod.object({
   id: zod.string(),
+  ownerId: zod
+    .string()
+    .nullish()
+    .describe("ID of the user this assessment is assigned to"),
   subjectName: zod.string(),
   subjectRole: zod.string(),
   evaluatorName: zod.string(),

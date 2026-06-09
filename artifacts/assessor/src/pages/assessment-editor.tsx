@@ -12,6 +12,7 @@ import {
   Trash2,
   Save,
   Check,
+  UserRound,
 } from "lucide-react";
 import { format } from "date-fns";
 
@@ -33,6 +34,8 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
+import { useMe } from "@/hooks/use-me";
+import { useAdminUsers, useReassignAssessment } from "@/hooks/use-admin";
 import {
   Collapsible,
   CollapsibleContent,
@@ -421,6 +424,9 @@ export default function AssessmentEditor() {
   const queryClient = useQueryClient();
 
   const { data: assessment, isLoading } = useGetAssessment(id);
+  const { data: me } = useMe();
+  const { data: adminUsersData } = useAdminUsers();
+  const reassignAssessment = useReassignAssessment();
 
   const updateAssessment = useUpdateAssessment();
   const deleteCriterion = useDeleteCriterion({
@@ -618,6 +624,47 @@ export default function AssessmentEditor() {
             <div>
               <p className="text-muted-foreground mb-1">Grading Scale</p>
               <p className="font-medium text-foreground">{gradingLevels.join(" › ")}</p>
+            </div>
+          )}
+          {me?.isAdmin && (
+            <div>
+              <p className="text-muted-foreground mb-1 flex items-center gap-1">
+                <UserRound className="w-3.5 h-3.5" />
+                Assigned to
+              </p>
+              <Select
+                value={assessment.ownerId ?? "__unassigned__"}
+                onValueChange={(val) => {
+                  const newOwnerId = val === "__unassigned__" ? null : val;
+                  reassignAssessment.mutate(
+                    { id: assessment.id, ownerId: newOwnerId },
+                    {
+                      onSuccess: () => {
+                        queryClient.invalidateQueries({ queryKey: getGetAssessmentQueryKey(id) });
+                        toast({ title: "Assessment reassigned" });
+                      },
+                      onError: (err: Error) => {
+                        toast({ title: "Reassign failed", description: err.message, variant: "destructive" });
+                      },
+                    },
+                  );
+                }}
+                disabled={reassignAssessment.isPending}
+              >
+                <SelectTrigger className="h-8 text-sm font-medium min-w-[160px]">
+                  <SelectValue placeholder="Unassigned" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__unassigned__">
+                    <span className="italic text-muted-foreground">Unassigned</span>
+                  </SelectItem>
+                  {(adminUsersData?.users ?? []).map((u) => (
+                    <SelectItem key={u.id} value={u.id}>
+                      {u.name || u.email || u.id.slice(0, 8)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           )}
         </div>
