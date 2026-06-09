@@ -15,6 +15,7 @@ export type AdminUser = {
   name: string | null;
   isAdmin: boolean;
   role: UserRole | null;
+  province: string | null;
   createdAt: string;
   assessmentCount: number;
   draftCount: number;
@@ -26,6 +27,15 @@ export type CreateUserInput = {
   email: string;
   name: string;
   role: UserRole;
+  province?: string;
+};
+
+export type UpdateUserInput = {
+  id: string;
+  isAdmin?: boolean;
+  name?: string;
+  role?: UserRole;
+  province?: string | null;
 };
 
 export type AdminUsersResponse = {
@@ -84,11 +94,11 @@ export function useUpdateAdminUser() {
   const { getToken } = useAuth();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, isAdmin }: { id: string; isAdmin: boolean }) => {
+    mutationFn: async ({ id, ...fields }: UpdateUserInput) => {
       const token = await getToken();
       return api<AdminUser>(`/admin/users/${id}`, token, {
         method: "PATCH",
-        body: JSON.stringify({ isAdmin }),
+        body: JSON.stringify(fields),
       });
     },
     onSuccess: () => {

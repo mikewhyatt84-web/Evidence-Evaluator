@@ -14,6 +14,7 @@ export const usersTable = pgTable("users", {
   name: text("name"),
   isAdmin: boolean("is_admin").notNull().default(false),
   role: userRoleEnum("role"),
+  province: text("province"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

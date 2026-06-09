@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useClerk, useUser } from "@clerk/react";
 import { format } from "date-fns";
@@ -13,6 +13,8 @@ import {
   AlertCircle,
   UserPlus,
   Trash2,
+  Pencil,
+  MapPin,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -59,6 +61,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   DropdownMenu,
@@ -91,10 +100,24 @@ const ROLE_OPTIONS: { value: UserRole; label: string }[] = [
   { value: "learning_facilitator", label: "Learning Facilitator" },
 ];
 
+const CANADIAN_PROVINCES = [
+  "Alberta",
+  "British Columbia",
+  "Manitoba",
+  "New Brunswick",
+  "Newfoundland and Labrador",
+  "Northwest Territories",
+  "Nova Scotia",
+  "Nunavut",
+  "Ontario",
+  "Prince Edward Island",
+  "Quebec",
+  "Saskatchewan",
+  "Yukon",
+];
+
 function roleLabel(role: UserRole | null | undefined, isAdmin: boolean): string {
-  if (role) {
-    return ROLE_OPTIONS.find((r) => r.value === role)?.label ?? role;
-  }
+  if (role) return ROLE_OPTIONS.find((r) => r.value === role)?.label ?? role;
   return isAdmin ? "Admin" : "Evaluator";
 }
 
@@ -125,28 +148,413 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 // ---------------------------------------------------------------------------
+// User Profile Sheet
+// ---------------------------------------------------------------------------
+
+function UserProfileSheet({
+  user,
+  meId,
+  onClose,
+}: {
+  user: AdminUser | null;
+  meId: string | undefined;
+  onClose: () => void;
+}) {
+  const { toast } = useToast();
+  const updateUser = useUpdateAdminUser();
+  const deleteUserMutation = useDeleteUser();
+  const { data: assignments, isLoading: loadingAssignments } =
+    useUserAssessments(user?.id ?? null);
+
+  const [editName, setEditName] = useState("");
+  const [editRole, setEditRole] = useState<UserRole | "">("");
+  const [editProvince, setEditProvince] = useState("");
+  const [profileDirty, setProfileDirty] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
+
+  useEffect(() => {
+    if (user) {
+      setEditName(user.name ?? "");
+      setEditRole(user.role ?? "");
+      setEditProvince(user.province ?? "");
+      setProfileDirty(false);
+    }
+  }, [user?.id]);
+
+  const isSelf = user?.id === meId;
+
+  const handleProfileSave = () => {
+    if (!user) return;
+    updateUser.mutate(
+      {
+        id: user.id,
+        name: editName.trim() || undefined,
+        role: (editRole as UserRole) || undefined,
+        province: editProvince || null,
+      },
+      {
+        onSuccess: () => {
+          toast({ title: "Profile saved" });
+          setProfileDirty(false);
+        },
+        onError: (err: Error) => {
+          toast({
+            title: "Save failed",
+            description: err.message,
+            variant: "destructive",
+          });
+        },
+      },
+    );
+  };
+
+  const handleToggleAdmin = () => {
+    if (!user) return;
+    updateUser.mutate(
+      { id: user.id, isAdmin: !user.isAdmin },
+      {
+        onSuccess: () => {
+          toast({
+            title: user.isAdmin ? "Admin role removed" : "Promoted to admin",
+          });
+        },
+        onError: (err: Error) => {
+          toast({
+            title: "Update failed",
+            description: err.message,
+            variant: "destructive",
+          });
+        },
+      },
+    );
+  };
+
+  const handleDelete = () => {
+    if (!user) return;
+    deleteUserMutation.mutate(user.id, {
+      onSuccess: () => {
+        toast({
+          title: "User removed",
+          description: `${userLabel(user)} has been removed.${user.assessmentCount > 0 ? ` Their ${user.assessmentCount} assessment${user.assessmentCount === 1 ? " is" : "s are"} now unassigned.` : ""}`,
+        });
+        setDeleteConfirm(false);
+        onClose();
+      },
+      onError: (err: Error) => {
+        toast({
+          title: "Could not remove user",
+          description: err.message,
+          variant: "destructive",
+        });
+        setDeleteConfirm(false);
+      },
+    });
+  };
+
+  return (
+    <>
+      <Sheet open={!!user} onOpenChange={(open) => !open && onClose()}>
+        <SheetContent className="w-full sm:max-w-lg overflow-y-auto flex flex-col gap-0 p-0">
+          {user && (
+            <>
+              <SheetHeader className="px-6 pt-6 pb-4 border-b border-border/50">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-full bg-primary/10 text-primary flex items-center justify-center text-lg font-semibold shrink-0">
+                    {(user.name || user.email || "?").slice(0, 1).toUpperCase()}
+                  </div>
+                  <div className="min-w-0">
+                    <SheetTitle className="text-left truncate">
+                      {user.name || (
+                        <span className="text-muted-foreground italic font-normal">
+                          No name
+                        </span>
+                      )}
+                    </SheetTitle>
+                    <SheetDescription className="text-left truncate">
+                      {user.email || "No email"}
+                    </SheetDescription>
+                  </div>
+                </div>
+              </SheetHeader>
+
+              <div className="flex-1 flex flex-col divide-y divide-border/50">
+                {/* Profile fields */}
+                <div className="px-6 py-5 flex flex-col gap-4">
+                  <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                    <Pencil className="w-3.5 h-3.5" />
+                    Profile
+                  </h3>
+
+                  <div className="flex flex-col gap-1.5">
+                    <Label>Name</Label>
+                    <Input
+                      value={editName}
+                      onChange={(e) => {
+                        setEditName(e.target.value);
+                        setProfileDirty(true);
+                      }}
+                      placeholder="Full name"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="flex flex-col gap-1.5">
+                      <Label>Role</Label>
+                      <Select
+                        value={editRole}
+                        onValueChange={(v) => {
+                          setEditRole(v as UserRole);
+                          setProfileDirty(true);
+                        }}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select role…" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {ROLE_OPTIONS.map((o) => (
+                            <SelectItem key={o.value} value={o.value}>
+                              {o.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                      <Label>Province</Label>
+                      <Select
+                        value={editProvince || "__none__"}
+                        onValueChange={(v) => {
+                          setEditProvince(v === "__none__" ? "" : v);
+                          setProfileDirty(true);
+                        }}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select province…" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__none__">None</SelectItem>
+                          {CANADIAN_PROVINCES.map((p) => (
+                            <SelectItem key={p} value={p}>
+                              {p}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  {profileDirty && (
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setEditName(user.name ?? "");
+                          setEditRole(user.role ?? "");
+                          setEditProvince(user.province ?? "");
+                          setProfileDirty(false);
+                        }}
+                        disabled={updateUser.isPending}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={handleProfileSave}
+                        disabled={updateUser.isPending}
+                        className="gap-1.5"
+                      >
+                        {updateUser.isPending ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : null}
+                        Save changes
+                      </Button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Admin access */}
+                <div className="px-6 py-5 flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">
+                      Admin access
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Admins can see all assessments and manage frameworks.
+                    </p>
+                  </div>
+                  <Button
+                    variant={user.isAdmin ? "outline" : "default"}
+                    size="sm"
+                    className={
+                      user.isAdmin
+                        ? "gap-1.5 border-amber-300 text-amber-700 hover:bg-amber-50"
+                        : "gap-1.5"
+                    }
+                    disabled={isSelf || updateUser.isPending}
+                    onClick={handleToggleAdmin}
+                  >
+                    {user.isAdmin ? (
+                      <>
+                        <ShieldOff className="w-3.5 h-3.5" />
+                        Remove
+                      </>
+                    ) : (
+                      <>
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        Make admin
+                      </>
+                    )}
+                  </Button>
+                </div>
+
+                {/* Assessments */}
+                <div className="px-6 py-5 flex flex-col gap-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-semibold text-foreground">
+                      Assessments
+                    </h3>
+                    <span className="text-xs text-muted-foreground">
+                      {user.completeCount} complete · {user.draftCount} draft
+                    </span>
+                  </div>
+
+                  {loadingAssignments ? (
+                    <div className="flex flex-col gap-2">
+                      <Skeleton className="h-10 w-full" />
+                      <Skeleton className="h-10 w-full" />
+                    </div>
+                  ) : !assignments?.length ? (
+                    <p className="text-sm text-muted-foreground text-center py-4">
+                      No assessments yet.
+                    </p>
+                  ) : (
+                    <ul className="border border-border/60 rounded-lg divide-y divide-border/50 max-h-64 overflow-y-auto">
+                      {assignments.map((a) => (
+                        <li
+                          key={a.id}
+                          className="px-3 py-2.5 flex items-center justify-between gap-3 text-sm"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="font-medium text-foreground truncate">
+                              {a.subjectName}
+                            </div>
+                            <div className="text-xs text-muted-foreground truncate">
+                              {a.frameworkName} ·{" "}
+                              {format(new Date(a.date), "MMM d, yyyy")}
+                            </div>
+                          </div>
+                          <StatusBadge status={a.status} />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                {/* Danger zone */}
+                {!isSelf && (
+                  <div className="px-6 py-5 flex items-center justify-between gap-4">
+                    <div>
+                      <p className="text-sm font-semibold text-destructive">
+                        Remove user
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Permanently removes them from the system.
+                        {user.assessmentCount > 0 &&
+                          ` Their ${user.assessmentCount} assessment${user.assessmentCount === 1 ? "" : "s"} will become unassigned.`}
+                      </p>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-1.5 border-destructive/40 text-destructive hover:bg-destructive/10"
+                      onClick={() => setDeleteConfirm(true)}
+                      disabled={deleteUserMutation.isPending}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Remove
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
+
+      <AlertDialog open={deleteConfirm} onOpenChange={setDeleteConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove {userLabel(user)}?</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2">
+                <p>
+                  This will permanently remove{" "}
+                  <strong>{userLabel(user)}</strong> from the system.
+                </p>
+                {(user?.assessmentCount ?? 0) > 0 && (
+                  <p className="text-amber-700 font-medium">
+                    Their {user!.assessmentCount} assessment
+                    {user!.assessmentCount === 1 ? "" : "s"} will become
+                    unassigned.
+                  </p>
+                )}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteUserMutation.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                handleDelete();
+              }}
+              disabled={deleteUserMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteUserMutation.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                "Remove user"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Add User Form
 // ---------------------------------------------------------------------------
 
-const EMPTY_FORM = { email: "", name: "", role: "" as UserRole | "" };
+const EMPTY_FORM = {
+  email: "",
+  name: "",
+  role: "" as UserRole | "",
+  province: "",
+};
 
 function AddUserCard() {
   const { toast } = useToast();
   const createUser = useCreateUser();
   const [form, setForm] = useState(EMPTY_FORM);
-  const [errors, setErrors] = useState<Partial<typeof EMPTY_FORM>>({});
+  const [errors, setErrors] = useState<Partial<Record<keyof typeof EMPTY_FORM, string>>>({});
 
   function validate() {
-    const next: Partial<typeof EMPTY_FORM> = {};
-    if (!form.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+    const next: Partial<Record<keyof typeof EMPTY_FORM, string>> = {};
+    if (
+      !form.email.trim() ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())
+    ) {
       next.email = "A valid email is required";
     }
-    if (!form.name.trim()) {
-      next.name = "Name is required";
-    }
-    if (!form.role) {
-      next.role = "Select a role" as UserRole;
-    }
+    if (!form.name.trim()) next.name = "Name is required";
+    if (!form.role) next.role = "Select a role";
     setErrors(next);
     return Object.keys(next).length === 0;
   }
@@ -155,14 +563,19 @@ function AddUserCard() {
     e.preventDefault();
     if (!validate()) return;
     createUser.mutate(
-      { email: form.email.trim(), name: form.name.trim(), role: form.role as UserRole },
+      {
+        email: form.email.trim(),
+        name: form.name.trim(),
+        role: form.role as UserRole,
+        province: form.province || undefined,
+      },
       {
         onSuccess: (created) => {
           toast({
             title: "User added",
             description: created.invitationSent
-              ? `Invitation email sent to ${created.email}. They can follow the link to set up their account.`
-              : `${created.name ?? created.email} has been added as ${roleLabel(created.role, created.isAdmin)}. No invitation could be sent — they can sign up at the app using this email address.`,
+              ? `Invitation email sent to ${created.email}.`
+              : `${created.name ?? created.email} has been added. No invitation could be sent.`,
           });
           setForm(EMPTY_FORM);
           setErrors({});
@@ -186,13 +599,13 @@ function AddUserCard() {
           Add user
         </CardTitle>
         <CardDescription>
-          Create a profile and assign a role. An invitation email will be sent so they can set up their login.
+          Create a profile and assign a role. An invitation email will be sent
+          so they can set up their login.
         </CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} noValidate>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
-            {/* Email */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="new-user-email">Email</Label>
               <Input
@@ -202,7 +615,8 @@ function AddUserCard() {
                 value={form.email}
                 onChange={(e) => {
                   setForm((f) => ({ ...f, email: e.target.value }));
-                  if (errors.email) setErrors((e2) => ({ ...e2, email: undefined }));
+                  if (errors.email)
+                    setErrors((prev) => ({ ...prev, email: undefined }));
                 }}
                 disabled={createUser.isPending}
                 aria-invalid={!!errors.email}
@@ -212,7 +626,6 @@ function AddUserCard() {
               )}
             </div>
 
-            {/* Name */}
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="new-user-name">Name</Label>
               <Input
@@ -222,7 +635,8 @@ function AddUserCard() {
                 value={form.name}
                 onChange={(e) => {
                   setForm((f) => ({ ...f, name: e.target.value }));
-                  if (errors.name) setErrors((e2) => ({ ...e2, name: undefined }));
+                  if (errors.name)
+                    setErrors((prev) => ({ ...prev, name: undefined }));
                 }}
                 disabled={createUser.isPending}
                 aria-invalid={!!errors.name}
@@ -232,14 +646,14 @@ function AddUserCard() {
               )}
             </div>
 
-            {/* Role */}
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="new-user-role">Role</Label>
               <Select
                 value={form.role}
                 onValueChange={(v) => {
                   setForm((f) => ({ ...f, role: v as UserRole }));
-                  if (errors.role) setErrors((e2) => ({ ...e2, role: undefined }));
+                  if (errors.role)
+                    setErrors((prev) => ({ ...prev, role: undefined }));
                 }}
                 disabled={createUser.isPending}
               >
@@ -255,13 +669,43 @@ function AddUserCard() {
                 </SelectContent>
               </Select>
               {errors.role && (
-                <p className="text-xs text-destructive">{errors.role as string}</p>
+                <p className="text-xs text-destructive">{errors.role}</p>
               )}
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="new-user-province">Province</Label>
+              <Select
+                value={form.province || "__none__"}
+                onValueChange={(v) =>
+                  setForm((f) => ({
+                    ...f,
+                    province: v === "__none__" ? "" : v,
+                  }))
+                }
+                disabled={createUser.isPending}
+              >
+                <SelectTrigger id="new-user-province">
+                  <SelectValue placeholder="Province (optional)" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">None</SelectItem>
+                  {CANADIAN_PROVINCES.map((p) => (
+                    <SelectItem key={p} value={p}>
+                      {p}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
           <div className="mt-4 flex justify-end">
-            <Button type="submit" disabled={createUser.isPending} className="gap-2">
+            <Button
+              type="submit"
+              disabled={createUser.isPending}
+              className="gap-2"
+            >
               {createUser.isPending ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
@@ -291,16 +735,10 @@ export default function AdminUsersPage() {
   const users = data?.users ?? [];
   const orphanCount = data?.orphanedAssessmentCount ?? 0;
 
-  const updateUser = useUpdateAdminUser();
-  const reassign = useReassignAssessment();
   const bulkReassign = useBulkReassignAssessments();
-  const deleteUser = useDeleteUser();
 
-  const [roleConfirm, setRoleConfirm] = useState<{
-    user: AdminUser;
-    nextIsAdmin: boolean;
-  } | null>(null);
-  const [deleteConfirm, setDeleteConfirm] = useState<AdminUser | null>(null);
+  const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
+  const [provinceFilter, setProvinceFilter] = useState<string>("__all__");
   const [reassignTarget, setReassignTarget] = useState<AdminUser | null>(null);
   const [reassignTo, setReassignTo] = useState<string>("__unassigned__");
   const [orphanReassignOpen, setOrphanReassignOpen] = useState(false);
@@ -312,56 +750,36 @@ export default function AdminUsersPage() {
     return m;
   }, [users]);
 
+  useEffect(() => {
+    if (selectedUser) {
+      const fresh = userMap.get(selectedUser.id);
+      if (fresh) setSelectedUser(fresh);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userMap]);
+
+  const availableProvinces = useMemo(
+    () =>
+      [
+        ...new Set(
+          users.map((u) => u.province).filter(Boolean) as string[],
+        ),
+      ].sort(),
+    [users],
+  );
+
+  const filteredUsers = useMemo(
+    () =>
+      provinceFilter === "__all__"
+        ? users
+        : users.filter((u) => u.province === provinceFilter),
+    [users, provinceFilter],
+  );
+
   if (!isLoadingMe && me && !me.isAdmin) {
     setLocation("/dashboard");
     return null;
   }
-
-  const confirmDelete = () => {
-    if (!deleteConfirm) return;
-    deleteUser.mutate(deleteConfirm.id, {
-      onSuccess: () => {
-        toast({
-          title: "User removed",
-          description: `${userLabel(deleteConfirm)} has been removed.${deleteConfirm.assessmentCount > 0 ? ` Their ${deleteConfirm.assessmentCount} assessment${deleteConfirm.assessmentCount === 1 ? " is" : "s are"} now unassigned.` : ""}`,
-        });
-        setDeleteConfirm(null);
-      },
-      onError: (err: Error) => {
-        toast({ title: "Could not remove user", description: err.message, variant: "destructive" });
-        setDeleteConfirm(null);
-      },
-    });
-  };
-
-  const handleToggleRole = (target: AdminUser) => {
-    setRoleConfirm({ user: target, nextIsAdmin: !target.isAdmin });
-  };
-
-  const confirmRoleChange = () => {
-    if (!roleConfirm) return;
-    const { user: target, nextIsAdmin } = roleConfirm;
-    updateUser.mutate(
-      { id: target.id, isAdmin: nextIsAdmin },
-      {
-        onSuccess: () => {
-          toast({
-            title: nextIsAdmin ? "Promoted to admin" : "Removed admin role",
-            description: userLabel(target),
-          });
-          setRoleConfirm(null);
-        },
-        onError: (err: Error) => {
-          toast({
-            title: "Could not update role",
-            description: err.message,
-            variant: "destructive",
-          });
-          setRoleConfirm(null);
-        },
-      },
-    );
-  };
 
   const openReassign = (target: AdminUser) => {
     setReassignTarget(target);
@@ -377,9 +795,7 @@ export default function AdminUsersPage() {
         onSuccess: (result) => {
           toast({
             title: `Reassigned ${result.reassigned} assessment${result.reassigned === 1 ? "" : "s"}`,
-            description: `From ${userLabel(reassignTarget)} to ${
-              toOwnerId ? userLabel(userMap.get(toOwnerId)) : "Unassigned"
-            }`,
+            description: `From ${userLabel(reassignTarget)} to ${toOwnerId ? userLabel(userMap.get(toOwnerId)) : "Unassigned"}`,
           });
           setReassignTarget(null);
         },
@@ -503,13 +919,13 @@ export default function AdminUsersPage() {
       </header>
 
       <main className="flex-1 container mx-auto max-w-7xl px-4 py-8 flex flex-col gap-6">
-        {/* Page heading */}
         <div className="flex flex-col gap-1">
           <h1 className="text-3xl font-serif font-bold text-foreground tracking-tight">
             User management
           </h1>
           <p className="text-muted-foreground">
-            Add users, manage roles, and reassign assessments between team members.
+            Add users, manage roles, and reassign assessments between team
+            members.
           </p>
         </div>
 
@@ -545,17 +961,39 @@ export default function AdminUsersPage() {
           </Card>
         )}
 
-        {/* Add user form */}
         <AddUserCard />
 
         {/* Users table */}
         <Card className="bg-white shadow-sm border-border/50">
           <CardHeader>
-            <CardTitle className="text-lg font-serif">Team members</CardTitle>
-            <CardDescription>
-              {users.length}{" "}
-              {users.length === 1 ? "person has" : "people have"} signed in.
-            </CardDescription>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <CardTitle className="text-lg font-serif">
+                  Team members
+                </CardTitle>
+                <CardDescription>
+                  {filteredUsers.length} of {users.length}{" "}
+                  {users.length === 1 ? "person" : "people"} shown. Click a row
+                  to view profile.
+                </CardDescription>
+              </div>
+              <div className="flex items-center gap-2">
+                <MapPin className="w-4 h-4 text-muted-foreground shrink-0" />
+                <Select value={provinceFilter} onValueChange={setProvinceFilter}>
+                  <SelectTrigger className="w-52">
+                    <SelectValue placeholder="All provinces" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">All provinces</SelectItem>
+                    {availableProvinces.map((p) => (
+                      <SelectItem key={p} value={p}>
+                        {p}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
           </CardHeader>
           <CardContent className="p-0">
             {isLoading ? (
@@ -568,54 +1006,59 @@ export default function AdminUsersPage() {
               <div className="p-8 text-center text-sm text-destructive">
                 Could not load users. {(error as Error).message}
               </div>
-            ) : users.length === 0 ? (
+            ) : filteredUsers.length === 0 ? (
               <div className="p-8 text-center text-sm text-muted-foreground">
-                No users yet.
+                {users.length === 0
+                  ? "No users yet."
+                  : "No users match this filter."}
               </div>
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Name</TableHead>
-                    <TableHead>Email</TableHead>
                     <TableHead>Role</TableHead>
+                    <TableHead>Province</TableHead>
                     <TableHead className="text-right">Assessments</TableHead>
                     <TableHead>Joined</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {users.map((u) => {
+                  {filteredUsers.map((u) => {
                     const isSelf = u.id === me?.id;
                     return (
-                      <TableRow key={u.id} data-testid={`row-user-${u.id}`}>
+                      <TableRow
+                        key={u.id}
+                        data-testid={`row-user-${u.id}`}
+                        className="cursor-pointer hover:bg-muted/30"
+                        onClick={() => setSelectedUser(u)}
+                      >
                         <TableCell className="font-medium">
-                          <div className="flex items-center gap-2">
-                            <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-semibold">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-semibold shrink-0">
                               {(u.name || u.email || "?")
                                 .slice(0, 1)
                                 .toUpperCase()}
                             </div>
-                            <div className="flex flex-col">
-                              <span className="text-foreground">
+                            <div className="flex flex-col min-w-0">
+                              <span className="text-foreground truncate max-w-[160px]">
                                 {u.name || (
                                   <span className="text-muted-foreground italic">
                                     No name
                                   </span>
                                 )}
                               </span>
-                              {isSelf && (
-                                <span className="text-xs text-emerald-700">
-                                  You
-                                </span>
-                              )}
+                              <span className="text-xs text-muted-foreground truncate max-w-[160px]">
+                                {u.email}
+                                {isSelf && (
+                                  <span className="ml-1 text-emerald-700">
+                                    · You
+                                  </span>
+                                )}
+                              </span>
                             </div>
                           </div>
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">
-                          {u.email || (
-                            <span className="italic">No email</span>
-                          )}
                         </TableCell>
                         <TableCell>
                           {u.isAdmin ? (
@@ -635,20 +1078,30 @@ export default function AdminUsersPage() {
                             </Badge>
                           )}
                         </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {u.province || (
+                            <span className="italic text-muted-foreground/50">
+                              —
+                            </span>
+                          )}
+                        </TableCell>
                         <TableCell className="text-right">
                           <div className="flex flex-col items-end leading-tight">
                             <span className="font-medium text-foreground">
                               {u.assessmentCount}
                             </span>
                             <span className="text-xs text-muted-foreground">
-                              {u.completeCount} complete · {u.draftCount} draft
+                              {u.completeCount} done · {u.draftCount} draft
                             </span>
                           </div>
                         </TableCell>
                         <TableCell className="text-muted-foreground text-sm">
                           {format(new Date(u.createdAt), "MMM d, yyyy")}
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell
+                          className="text-right"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           <div className="flex justify-end gap-1">
                             <Button
                               size="sm"
@@ -660,41 +1113,6 @@ export default function AdminUsersPage() {
                             >
                               <ArrowRightLeft className="w-3.5 h-3.5" />
                               Reassign
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className={
-                                u.isAdmin
-                                  ? "gap-1.5 text-amber-700 hover:text-amber-800 hover:bg-amber-50"
-                                  : "gap-1.5 text-primary hover:text-primary/90 hover:bg-primary/10"
-                              }
-                              disabled={isSelf}
-                              onClick={() => handleToggleRole(u)}
-                              data-testid={`btn-toggle-role-${u.id}`}
-                            >
-                              {u.isAdmin ? (
-                                <>
-                                  <ShieldOff className="w-3.5 h-3.5" />
-                                  Demote
-                                </>
-                              ) : (
-                                <>
-                                  <ShieldCheck className="w-3.5 h-3.5" />
-                                  Make admin
-                                </>
-                              )}
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="gap-1.5 text-destructive hover:text-destructive hover:bg-destructive/10"
-                              disabled={isSelf}
-                              onClick={() => setDeleteConfirm(u)}
-                              data-testid={`btn-delete-${u.id}`}
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              Delete
                             </Button>
                           </div>
                         </TableCell>
@@ -708,96 +1126,12 @@ export default function AdminUsersPage() {
         </Card>
       </main>
 
-      {/* Role change confirmation */}
-      <AlertDialog
-        open={!!roleConfirm}
-        onOpenChange={(open) => !open && setRoleConfirm(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {roleConfirm?.nextIsAdmin
-                ? "Promote to admin?"
-                : "Remove admin role?"}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {roleConfirm?.nextIsAdmin ? (
-                <>
-                  <strong>{userLabel(roleConfirm?.user)}</strong> will be able
-                  to see every evaluator's assessments and manage shared
-                  frameworks.
-                </>
-              ) : (
-                <>
-                  <strong>{userLabel(roleConfirm?.user)}</strong> will only see
-                  their own assessments and won't be able to manage frameworks
-                  anymore.
-                </>
-              )}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={updateUser.isPending}>
-              Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={(e) => {
-                e.preventDefault();
-                confirmRoleChange();
-              }}
-              disabled={updateUser.isPending}
-            >
-              {updateUser.isPending ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : roleConfirm?.nextIsAdmin ? (
-                "Promote"
-              ) : (
-                "Remove role"
-              )}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {/* Delete confirmation */}
-      <AlertDialog
-        open={!!deleteConfirm}
-        onOpenChange={(open) => !open && setDeleteConfirm(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Remove {userLabel(deleteConfirm)}?</AlertDialogTitle>
-            <AlertDialogDescription asChild>
-              <div className="space-y-2">
-                <p>
-                  This will permanently remove <strong>{userLabel(deleteConfirm)}</strong> from the system.
-                  They will no longer be able to sign in.
-                </p>
-                {(deleteConfirm?.assessmentCount ?? 0) > 0 && (
-                  <p className="text-amber-700 font-medium">
-                    Their {deleteConfirm!.assessmentCount} assessment{deleteConfirm!.assessmentCount === 1 ? "" : "s"} will
-                    become unassigned and can be reassigned from this page.
-                  </p>
-                )}
-              </div>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteUser.isPending}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={(e) => { e.preventDefault(); confirmDelete(); }}
-              disabled={deleteUser.isPending}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              {deleteUser.isPending ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                "Remove user"
-              )}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {/* User profile sheet */}
+      <UserProfileSheet
+        user={selectedUser}
+        meId={me?.id}
+        onClose={() => setSelectedUser(null)}
+      />
 
       {/* Reassign dialog */}
       <Dialog
@@ -910,7 +1244,7 @@ export default function AdminUsersPage() {
 }
 
 // ---------------------------------------------------------------------------
-// ReassignTargetList (unchanged)
+// ReassignTargetList
 // ---------------------------------------------------------------------------
 
 function ReassignTargetList({ user }: { user: AdminUser | null }) {
