@@ -54,8 +54,11 @@ const CANADIAN_PROVINCES = [
 
 const formSchema = z.object({
   subjectUserId: z.string().min(1, "Please select a Learning Facilitator / Coach Developer"),
+  subjectName: z.string(),
+  subjectEmail: z.string(),
   subjectRole: z.string(),
   evaluatorUserId: z.string().min(1, "Please select a Master Coach Developer"),
+  evaluatorName: z.string().min(1, "Please select a Master Coach Developer"),
   frameworkId: z.string().min(1, "Please select a framework"),
   date: z.date({ required_error: "Date is required" }),
   course: z.string().min(1, "Course is required"),
@@ -84,8 +87,11 @@ export default function CreateAssessment() {
     resolver: zodResolver(formSchema),
     defaultValues: {
       subjectUserId: "",
+      subjectName: "",
+      subjectEmail: "",
       subjectRole: "",
       evaluatorUserId: "",
+      evaluatorName: "",
       frameworkId: "",
       date: new Date(),
       course: "",
@@ -107,20 +113,16 @@ export default function CreateAssessment() {
   });
 
   const onSubmit = (values: FormValues) => {
-    const subject = subjectUsers?.find((u) => u.id === values.subjectUserId);
-    const evaluator = evaluatorUsers?.find((u) => u.id === values.evaluatorUserId);
-
     createAssessment.mutate({
       data: {
-        subjectName: subject?.name ?? values.subjectUserId,
-        subjectEmail: subject?.email ?? undefined,
+        subjectName: values.subjectName || values.subjectUserId,
+        subjectEmail: values.subjectEmail || undefined,
         subjectRole: values.subjectRole,
-        evaluatorName: evaluator?.name ?? values.evaluatorUserId,
+        evaluatorName: values.evaluatorName,
         frameworkId: values.frameworkId,
         date: values.date.toISOString(),
         course: values.course,
         province: values.province,
-        // evaluatorUserId is read directly from req.body on the server for notification
         evaluatorUserId: values.evaluatorUserId,
       } as Parameters<typeof createAssessment.mutate>[0]["data"]
     });
@@ -194,8 +196,14 @@ export default function CreateAssessment() {
                     <FormItem>
                       <FormLabel>Learning Facilitator / Coach Developer</FormLabel>
                       <Select
-                        onValueChange={field.onChange}
-                        defaultValue={field.value}
+                        onValueChange={(id) => {
+                          field.onChange(id);
+                          const u = subjectUsers?.find((u) => u.id === id);
+                          form.setValue("subjectName", u?.name ?? "");
+                          form.setValue("subjectEmail", u?.email ?? "");
+                          form.setValue("subjectRole", u?.role ?? "");
+                        }}
+                        value={field.value}
                         disabled={isLoadingSubjects}
                       >
                         <FormControl>
@@ -243,8 +251,12 @@ export default function CreateAssessment() {
                     <FormItem>
                       <FormLabel>Master Coach Developer</FormLabel>
                       <Select
-                        onValueChange={field.onChange}
-                        defaultValue={field.value}
+                        onValueChange={(id) => {
+                          field.onChange(id);
+                          const u = evaluatorUsers?.find((u) => u.id === id);
+                          form.setValue("evaluatorName", u?.name ?? u?.email ?? id, { shouldValidate: true });
+                        }}
+                        value={field.value}
                         disabled={isLoadingEvaluators}
                       >
                         <FormControl>
