@@ -143,6 +143,21 @@ paths:
           required: false
           schema:
             type: string
+        - in: query
+          name: province
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: course
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: ownerId
+          required: false
+          schema:
+            type: string
       responses:
         "200":
           description: List of assessments
@@ -427,6 +442,15 @@ components:
         completedCount:
           type: integer
           description: Number of criteria that have a grade assigned
+        province:
+          type: string
+          nullable: true
+        course:
+          type: string
+          nullable: true
+        ownerId:
+          type: string
+          nullable: true
 
     Assessment:
       type: object

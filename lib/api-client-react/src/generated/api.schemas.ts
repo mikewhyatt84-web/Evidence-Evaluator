@@ -91,6 +91,9 @@ export interface AssessmentSummary {
   criteriaCount: number;
   /** Number of criteria that have a grade assigned */
   completedCount: number;
+  province?: string | null;
+  course?: string | null;
+  ownerId?: string | null;
 }
 
 export interface Assessment {
@@ -206,6 +209,9 @@ export interface ActivityItem {
 export type ListAssessmentsParams = {
   status?: ListAssessmentsStatus;
   search?: string;
+  province?: string;
+  course?: string;
+  ownerId?: string;
 };
 
 export type ListAssessmentsStatus =

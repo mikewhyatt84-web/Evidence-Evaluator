@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import { useClerk, useUser } from "@clerk/react";
 import { useMe } from "@/hooks/use-me";
+import { useAdminUsers } from "@/hooks/use-admin";
 import { format } from "date-fns";
 import {
   BarChart,
@@ -30,6 +31,7 @@ import {
   ShieldCheck,
   Users as UsersIcon,
   User as UserIcon,
+  X,
 } from "lucide-react";
 
 import { useQueryClient } from "@tanstack/react-query";
@@ -70,6 +72,35 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 
+const CANADIAN_PROVINCES = [
+  "Alberta",
+  "British Columbia",
+  "Manitoba",
+  "New Brunswick",
+  "Newfoundland and Labrador",
+  "Northwest Territories",
+  "Nova Scotia",
+  "Nunavut",
+  "Ontario",
+  "Prince Edward Island",
+  "Quebec",
+  "Saskatchewan",
+  "Yukon",
+];
+
+const COURSES = [
+  "Active Start",
+  "Fundamentals",
+  "Learning to Train",
+  "Soccer for Life",
+  "Children's Diploma",
+  "Goalkeeper Diploma",
+  "C Diploma",
+  "B Diploma",
+  "A Diploma",
+  "Pro Diploma",
+];
+
 function GradeBadge({ grade }: { grade?: GradeLevel | null }) {
   if (!grade) return <Badge variant="outline" className="text-muted-foreground border-muted-foreground">Not Graded</Badge>;
   
@@ -89,6 +120,9 @@ export default function Dashboard() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<AssessmentStatus | "all">("all");
+  const [provinceFilter, setProvinceFilter] = useState<string>("all");
+  const [courseFilter, setCourseFilter] = useState<string>("all");
+  const [ownerFilter, setOwnerFilter] = useState<string>("all");
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { user } = useUser();
@@ -96,12 +130,25 @@ export default function Dashboard() {
   const { data: me } = useMe();
   const isAdmin = !!me?.isAdmin;
 
+  const { data: adminUsersData } = useAdminUsers();
+
   const { data: stats, isLoading: isLoadingStats } = useGetAssessmentStats();
   const { data: activity, isLoading: isLoadingActivity } = useGetRecentActivity();
-  
+
+  const activeFilterCount = useMemo(() =>
+    (statusFilter !== "all" ? 1 : 0) +
+    (provinceFilter !== "all" ? 1 : 0) +
+    (courseFilter !== "all" ? 1 : 0) +
+    (ownerFilter !== "all" ? 1 : 0),
+    [statusFilter, provinceFilter, courseFilter, ownerFilter]
+  );
+
   const { data: assessments, isLoading: isLoadingAssessments } = useListAssessments({
     search: debouncedSearch || undefined,
     status: statusFilter === "all" ? undefined : statusFilter,
+    province: provinceFilter === "all" ? undefined : provinceFilter,
+    course: courseFilter === "all" ? undefined : courseFilter,
+    ownerId: ownerFilter === "all" ? undefined : ownerFilter,
   });
 
   const deleteAssessment = useDeleteAssessment({
@@ -276,10 +323,15 @@ export default function Dashboard() {
           
           {/* Main List */}
           <div className="lg:col-span-2 flex flex-col gap-4">
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-              <h2 className="text-xl font-serif font-bold text-foreground tracking-tight">Assessments</h2>
-              <div className="flex items-center gap-2 w-full sm:w-auto">
-                <div className="relative flex-1 sm:w-64">
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-xl font-serif font-bold text-foreground tracking-tight">Assessments</h2>
+                  {activeFilterCount > 0 && (
+                    <Badge className="bg-primary/10 text-primary border-primary/30 border">{activeFilterCount} filter{activeFilterCount > 1 ? "s" : ""}</Badge>
+                  )}
+                </div>
+                <div className="relative w-full sm:w-64">
                   <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                   <Input
                     placeholder="Search subjects or evaluators..."
@@ -288,17 +340,76 @@ export default function Dashboard() {
                     onChange={(e) => setSearch(e.target.value)}
                   />
                 </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
                 <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as AssessmentStatus | "all")}>
-                  <SelectTrigger className="w-[140px] bg-white/50">
-                    <Filter className="w-4 h-4 mr-2" />
+                  <SelectTrigger className="w-[140px] bg-white/50 h-8 text-sm">
                     <SelectValue placeholder="Status" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All Statuses</SelectItem>
+                    <SelectItem value="all">All statuses</SelectItem>
                     <SelectItem value="draft">In Progress</SelectItem>
                     <SelectItem value="complete">Completed</SelectItem>
                   </SelectContent>
                 </Select>
+
+                <Select value={provinceFilter} onValueChange={setProvinceFilter}>
+                  <SelectTrigger className="w-[160px] bg-white/50 h-8 text-sm">
+                    <SelectValue placeholder="Province" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All provinces</SelectItem>
+                    {CANADIAN_PROVINCES.map((p) => (
+                      <SelectItem key={p} value={p}>{p}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select value={courseFilter} onValueChange={setCourseFilter}>
+                  <SelectTrigger className="w-[180px] bg-white/50 h-8 text-sm">
+                    <SelectValue placeholder="Course" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All courses</SelectItem>
+                    {COURSES.map((c) => (
+                      <SelectItem key={c} value={c}>{c}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                {isAdmin && (
+                  <Select value={ownerFilter} onValueChange={setOwnerFilter}>
+                    <SelectTrigger className="w-[180px] bg-white/50 h-8 text-sm">
+                      <SelectValue placeholder="Evaluator" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All evaluators</SelectItem>
+                      {(adminUsersData?.users ?? []).map((u) => (
+                        <SelectItem key={u.id} value={u.id}>
+                          {u.name || u.email || u.id}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+
+                {activeFilterCount > 0 && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 px-2 text-muted-foreground hover:text-foreground"
+                    onClick={() => {
+                      setStatusFilter("all");
+                      setProvinceFilter("all");
+                      setCourseFilter("all");
+                      setOwnerFilter("all");
+                    }}
+                  >
+                    <X className="w-3.5 h-3.5 mr-1" />
+                    Clear
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -316,8 +427,8 @@ export default function Dashboard() {
                   </div>
                   <h3 className="text-lg font-medium text-foreground mb-2">No assessments found</h3>
                   <p className="text-muted-foreground max-w-md mb-6">
-                    {debouncedSearch || statusFilter !== "all" 
-                      ? "Try adjusting your search or filters." 
+                    {debouncedSearch || activeFilterCount > 0
+                      ? "Try adjusting your search or filters."
                       : "Start capturing evidence by creating your first assessment."}
                   </p>
                   <Link href="/assessments/new">

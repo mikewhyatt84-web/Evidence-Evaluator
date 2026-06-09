@@ -197,6 +197,9 @@ export const GetRecentActivityResponse = zod.array(
 export const ListAssessmentsQueryParams = zod.object({
   status: zod.enum(["draft", "complete"]).optional(),
   search: zod.coerce.string().optional(),
+  province: zod.coerce.string().optional(),
+  course: zod.coerce.string().optional(),
+  ownerId: zod.coerce.string().optional(),
 });
 
 export const ListAssessmentsResponseItem = zod.object({
@@ -225,6 +228,9 @@ export const ListAssessmentsResponseItem = zod.object({
   completedCount: zod
     .number()
     .describe("Number of criteria that have a grade assigned"),
+  province: zod.string().nullish(),
+  course: zod.string().nullish(),
+  ownerId: zod.string().nullish(),
 });
 export const ListAssessmentsResponse = zod.array(ListAssessmentsResponseItem);
 

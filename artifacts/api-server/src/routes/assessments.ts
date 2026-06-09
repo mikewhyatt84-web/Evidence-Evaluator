@@ -201,11 +201,14 @@ router.get("/assessments", async (req, res) => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const { status, search } = parsed.data;
+  const { status, search, province, course, ownerId } = parsed.data;
   const filters = [] as ReturnType<typeof eq>[];
   const scope = ownerScope(req);
   if (scope) filters.push(scope);
   if (status) filters.push(eq(assessmentsTable.status, status));
+  if (province) filters.push(eq(assessmentsTable.province, province));
+  if (course) filters.push(eq(assessmentsTable.course, course));
+  if (ownerId) filters.push(eq(assessmentsTable.ownerId, ownerId));
   if (search) {
     const like = `%${search}%`;
     const orFilter = or(
@@ -246,6 +249,9 @@ router.get("/assessments", async (req, res) => {
       overallGrade: a.overallGrade,
       criteriaCount: cs.length,
       completedCount: cs.filter((c) => c.grade && c.grade !== "not_assessed").length,
+      province: a.province ?? null,
+      course: a.course ?? null,
+      ownerId: a.ownerId ?? null,
     };
   });
   res.json(summaries);

@@ -10,4 +10,7 @@ import type { ListAssessmentsStatus } from "./listAssessmentsStatus";
 export type ListAssessmentsParams = {
   status?: ListAssessmentsStatus;
   search?: string;
+  province?: string;
+  course?: string;
+  ownerId?: string;
 };

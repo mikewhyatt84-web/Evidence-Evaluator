@@ -20,4 +20,7 @@ export interface AssessmentSummary {
   criteriaCount: number;
   /** Number of criteria that have a grade assigned */
   completedCount: number;
+  province?: string | null;
+  course?: string | null;
+  ownerId?: string | null;
 }
