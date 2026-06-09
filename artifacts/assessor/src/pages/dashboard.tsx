@@ -32,6 +32,7 @@ import {
   Users as UsersIcon,
   User as UserIcon,
   X,
+  FileDown,
 } from "lucide-react";
 
 import { useQueryClient } from "@tanstack/react-query";
@@ -169,6 +170,17 @@ export default function Dashboard() {
     if (confirm("Are you sure you want to delete this assessment?")) {
       deleteAssessment.mutate({ id });
     }
+  };
+
+  const handleExportPDF = () => {
+    const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+    const params = new URLSearchParams();
+    if (statusFilter !== "all") params.set("status", statusFilter);
+    if (provinceFilter !== "all") params.set("province", provinceFilter);
+    if (courseFilter !== "all") params.set("course", courseFilter);
+    if (ownerFilter !== "all") params.set("ownerId", ownerFilter);
+    const qs = params.toString();
+    window.open(`${base}/dashboard/report${qs ? `?${qs}` : ""}`, "_blank");
   };
 
   // Debounce search
@@ -331,14 +343,26 @@ export default function Dashboard() {
                     <Badge className="bg-primary/10 text-primary border-primary/30 border">{activeFilterCount} filter{activeFilterCount > 1 ? "s" : ""}</Badge>
                   )}
                 </div>
-                <div className="relative w-full sm:w-64">
-                  <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    placeholder="Search subjects or evaluators..."
-                    className="pl-9 bg-white/50"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                  />
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <div className="relative flex-1 sm:w-64">
+                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search subjects or evaluators..."
+                      className="pl-9 bg-white/50"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                    />
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-1.5 shrink-0 bg-white/50"
+                    onClick={handleExportPDF}
+                    title="Export filtered assessments as PDF"
+                  >
+                    <FileDown className="w-4 h-4" />
+                    <span className="hidden sm:inline">Export PDF</span>
+                  </Button>
                 </div>
               </div>
 

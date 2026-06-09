@@ -28,6 +28,7 @@ import AssessmentEditor from "@/pages/assessment-editor";
 import AssessmentReport from "@/pages/assessment-report";
 import FrameworksPage from "@/pages/frameworks";
 import AdminUsersPage from "@/pages/admin-users";
+import DashboardReport from "@/pages/dashboard-report";
 import NotInvited from "@/pages/not-invited";
 import { useMe, NotInvitedError } from "@/hooks/use-me";
 
@@ -230,6 +231,11 @@ function ClerkProviderWithRoutes() {
             <Route path="/admin/users">
               <AuthGate>
                 <AdminUsersPage />
+              </AuthGate>
+            </Route>
+            <Route path="/dashboard/report">
+              <AuthGate>
+                <DashboardReport />
               </AuthGate>
             </Route>
             <Route path="/assessments/new">
