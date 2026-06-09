@@ -5,7 +5,7 @@ import { eq, sql, desc, asc, or } from "drizzle-orm";
 import { requireAuth, requireAdmin } from "../middlewares/auth";
 import { newId } from "../lib/ids";
 import { createClerkClient } from "@clerk/express";
-import { sendInvitationEmail } from "../lib/email";
+import { sendInvitationEmail, sendSignInEmail } from "../lib/email";
 
 const clerkClient = createClerkClient({
   secretKey: process.env.CLERK_SECRET_KEY ?? "",
@@ -272,6 +272,82 @@ router.post("/admin/users", async (req, res) => {
     invitationSent: invitationStatus === "sent",
     invitationStatus,
   });
+});
+
+// ---------------------------------------------------------------------------
+// POST /admin/users/:id/resend-invitation
+// Resend the invitation email to a user who hasn't activated yet.
+// If the email already has a Clerk account, send a sign-in link instead.
+// ---------------------------------------------------------------------------
+router.post("/admin/users/:id/resend-invitation", async (req, res) => {
+  const id = String(req.params.id);
+
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, id));
+  if (!user) {
+    res.status(404).json({ error: "User not found" });
+    return;
+  }
+  if (!user.email) {
+    res.status(400).json({ error: "User has no email address" });
+    return;
+  }
+
+  const clerkSecretKey = process.env.CLERK_SECRET_KEY ?? "";
+  const domains = (process.env.REPLIT_DOMAINS ?? "").split(",").map((d) => d.trim()).filter(Boolean);
+  const baseUrl = domains[0] ? `https://${domains[0]}` : "";
+
+  const ROLE_LABELS: Record<string, string> = {
+    admin: "Admin",
+    master_coach_developer: "Master Coach Developer",
+    coach_developer: "Coach Developer",
+    learning_facilitator: "Learning Facilitator",
+  };
+
+  // Try to create a fresh Clerk invitation (works when the user hasn't signed up yet).
+  const inviteRes = await fetch("https://api.clerk.com/v1/invitations", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${clerkSecretKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      email_address: user.email,
+      notify: false,
+      ...(baseUrl ? { redirect_url: `${baseUrl}/sign-up` } : {}),
+    }),
+  }).catch(() => null);
+
+  if (inviteRes?.ok) {
+    const invite = await inviteRes.json() as { url?: string };
+    if (invite.url) {
+      try {
+        await sendInvitationEmail({
+          email: user.email,
+          name: user.name ?? user.email,
+          role: ROLE_LABELS[user.role ?? ""] ?? (user.role ?? "User"),
+          signUpUrl: invite.url,
+        });
+        res.json({ sent: true, type: "invitation" });
+        return;
+      } catch {
+        res.status(500).json({ error: "Invitation created but email could not be sent" });
+        return;
+      }
+    }
+  }
+
+  // The email already has a Clerk account — send a sign-in link instead.
+  const signInUrl = baseUrl ? `${baseUrl}/sign-in` : "";
+  try {
+    await sendSignInEmail({
+      email: user.email,
+      name: user.name ?? user.email,
+      signInUrl,
+    });
+    res.json({ sent: true, type: "signin_link" });
+  } catch {
+    res.status(500).json({ error: "Email could not be sent" });
+  }
 });
 
 // ---------------------------------------------------------------------------

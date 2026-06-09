@@ -201,6 +201,20 @@ export function useDeleteUser() {
   });
 }
 
+export function useResendInvitation() {
+  const { getToken } = useAuth();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const token = await getToken();
+      return api<{ sent: boolean; type: "invitation" | "signin_link" }>(
+        `/admin/users/${id}/resend-invitation`,
+        token,
+        { method: "POST" },
+      );
+    },
+  });
+}
+
 export function useCreateUser() {
   const { getToken } = useAuth();
   const qc = useQueryClient();

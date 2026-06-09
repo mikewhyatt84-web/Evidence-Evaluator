@@ -94,6 +94,7 @@ import {
   useBulkReassignAssessments,
   useCreateUser,
   useDeleteUser,
+  useResendInvitation,
   type AdminUser,
   type UserRole,
 } from "@/hooks/use-admin";
@@ -269,6 +270,7 @@ function UserProfileSheet({
   const { toast } = useToast();
   const updateUser = useUpdateAdminUser();
   const deleteUserMutation = useDeleteUser();
+  const resendInvitation = useResendInvitation();
   const { data: assignments, isLoading: loadingAssignments } =
     useUserAssessments(user?.id ?? null);
 
@@ -543,6 +545,52 @@ function UserProfileSheet({
                         Make admin
                       </>
                     )}
+                  </Button>
+                </div>
+
+                {/* Resend invitation */}
+                <div className="px-6 py-5 flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">
+                      Invitation email
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Resend the invitation if they haven't received it or need a new link.
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-1.5 shrink-0"
+                    disabled={resendInvitation.isPending}
+                    onClick={() => {
+                      if (!user) return;
+                      resendInvitation.mutate(user.id, {
+                        onSuccess: (result) => {
+                          toast({
+                            title: "Email sent",
+                            description:
+                              result.type === "invitation"
+                                ? `A new invitation link has been sent to ${user.email}.`
+                                : `${user.email} already has an account — a sign-in link has been sent.`,
+                          });
+                        },
+                        onError: (err: Error) => {
+                          toast({
+                            title: "Could not send email",
+                            description: err.message,
+                            variant: "destructive",
+                          });
+                        },
+                      });
+                    }}
+                  >
+                    {resendInvitation.isPending ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <UserPlus className="w-3.5 h-3.5" />
+                    )}
+                    Resend
                   </Button>
                 </div>
 

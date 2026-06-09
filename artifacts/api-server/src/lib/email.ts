@@ -93,6 +93,58 @@ export async function sendInvitationEmail(data: InvitationData): Promise<void> {
   }
 }
 
+export async function sendSignInEmail(data: { email: string; name: string; signInUrl: string }): Promise<void> {
+  const from = process.env["SMTP_FROM"] ?? process.env["SMTP_USER"];
+
+  if (!isSmtpConfigured()) {
+    logger.info({ to: data.email }, "SMTP not configured — skipping sign-in email");
+    return;
+  }
+
+  const transport = createTransport();
+
+  const html = `
+    <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #1a1a1a;">
+      <div style="background: #CA1515; padding: 24px 32px; border-radius: 8px 8px 0 0;">
+        <h1 style="color: white; margin: 0; font-size: 20px; font-weight: 700;">
+          Canada Soccer Coach Developer Hub
+        </h1>
+      </div>
+      <div style="background: #ffffff; padding: 32px; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 8px 8px;">
+        <p style="margin: 0 0 16px; font-size: 16px;">Hi ${data.name},</p>
+        <p style="margin: 0 0 24px; color: #374151; line-height: 1.6;">
+          Your account for the Canada Soccer Coach Developer Hub is already set up.
+          Click the button below to sign in.
+        </p>
+        <div style="text-align: center; margin-bottom: 24px;">
+          <a href="${data.signInUrl}"
+             style="display: inline-block; background: #CA1515; color: white; text-decoration: none;
+                    padding: 12px 28px; border-radius: 6px; font-weight: 600; font-size: 15px;">
+            Sign in
+          </a>
+        </div>
+        <p style="color: #6b7280; font-size: 12px; margin: 0; word-break: break-all;">
+          If the button doesn't work, copy this link:<br/>
+          <a href="${data.signInUrl}" style="color: #CA1515;">${data.signInUrl}</a>
+        </p>
+      </div>
+    </div>
+  `;
+
+  try {
+    await transport.sendMail({
+      from,
+      to: data.email,
+      subject: "Sign in to Canada Soccer Coach Developer Hub",
+      html,
+    });
+    logger.info({ to: data.email }, "Sign-in reminder email sent");
+  } catch (err) {
+    logger.error({ err, to: data.email }, "Failed to send sign-in email");
+    throw err;
+  }
+}
+
 export async function sendAssessmentCreatedNotification(
   data: AssessmentNotificationData,
 ): Promise<void> {
