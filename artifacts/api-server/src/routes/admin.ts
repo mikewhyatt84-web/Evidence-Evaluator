@@ -131,7 +131,7 @@ router.post("/admin/users", async (req, res) => {
   let invitationSent = false;
   try {
     const domains = (process.env.REPLIT_DOMAINS ?? "").split(",").map((d) => d.trim()).filter(Boolean);
-    const redirectUrl = domains[0] ? `https://${domains[0]}/dashboard` : undefined;
+    const redirectUrl = domains[0] ? `https://${domains[0]}/sign-up` : undefined;
 
     const clerkSecretKey = process.env.CLERK_SECRET_KEY ?? "";
     const inviteRes = await fetch("https://api.clerk.com/v1/invitations", {
