@@ -99,9 +99,19 @@ const clerkAppearance = {
   },
 };
 
+const authPageStyle: React.CSSProperties = {
+  position: "fixed",
+  inset: 0,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  padding: "0 16px",
+  backgroundColor: "hsl(var(--background))",
+};
+
 function SignInPage() {
   return (
-    <div className="flex w-full min-h-[100dvh] items-center justify-center bg-background px-4">
+    <div style={authPageStyle}>
       <SignIn
         routing="path"
         path={`${basePath}/sign-in`}
@@ -114,7 +124,7 @@ function SignInPage() {
 
 function SignUpPage() {
   return (
-    <div className="flex w-full min-h-[100dvh] items-center justify-center bg-background px-4">
+    <div style={authPageStyle}>
       <SignUp
         routing="path"
         path={`${basePath}/sign-up`}
