@@ -121,6 +121,17 @@ router.post("/admin/users", async (req, res) => {
   }
   const { email, name, role, province, courses } = parsed.data;
 
+  // Reject if a user with this email already exists in our DB.
+  const [existing] = await db
+    .select({ id: usersTable.id })
+    .from(usersTable)
+    .where(eq(usersTable.email, email))
+    .limit(1);
+  if (existing) {
+    res.status(409).json({ error: `A user with the email ${email} already exists in the system.` });
+    return;
+  }
+
   const id = newId();
   const isAdmin = role === "admin";
 
