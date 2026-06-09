@@ -113,6 +113,7 @@ export default function CreateAssessment() {
     createAssessment.mutate({
       data: {
         subjectName: subject?.name ?? values.subjectUserId,
+        subjectEmail: subject?.email ?? undefined,
         subjectRole: values.subjectRole,
         evaluatorName: evaluator?.name ?? values.evaluatorUserId,
         frameworkId: values.frameworkId,

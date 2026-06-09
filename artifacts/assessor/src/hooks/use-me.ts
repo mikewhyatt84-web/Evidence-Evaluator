@@ -6,6 +6,8 @@ export type Me = {
   email: string | null;
   name: string | null;
   isAdmin: boolean;
+  isCoachDeveloper: boolean;
+  role: string | null;
 };
 
 export class NotInvitedError extends Error {

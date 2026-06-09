@@ -32,6 +32,9 @@ const GRADE_SCORE: Record<string, number> = {
 
 function ownerScope(req: Request) {
   if (req.isAdmin) return undefined;
+  if (req.isCoachDeveloper && req.userEmail) {
+    return eq(assessmentsTable.subjectEmail, req.userEmail);
+  }
   return eq(assessmentsTable.ownerId, req.userId!);
 }
 
@@ -41,7 +44,13 @@ async function getAssessmentIfAllowed(req: Request, id: string) {
     .from(assessmentsTable)
     .where(eq(assessmentsTable.id, id));
   if (!a) return { assessment: null as typeof assessmentsTable.$inferSelect | null, allowed: false };
-  if (!req.isAdmin && a.ownerId !== req.userId) {
+  if (req.isAdmin) return { assessment: a, allowed: true };
+  // Coach developers can only view assessments where they are the subject
+  if (req.isCoachDeveloper) {
+    const allowed = !!req.userEmail && a.subjectEmail === req.userEmail;
+    return { assessment: a, allowed, readOnly: true };
+  }
+  if (a.ownerId !== req.userId) {
     return { assessment: a, allowed: false };
   }
   return { assessment: a, allowed: true };
@@ -73,6 +82,7 @@ function serializeAssessment(
   return {
     id: a.id,
     ownerId: a.ownerId ?? null,
+    subjectEmail: a.subjectEmail ?? null,
     subjectName: a.subjectName,
     subjectRole: a.subjectRole,
     evaluatorName: a.evaluatorName,
@@ -284,11 +294,18 @@ router.post("/assessments", async (req, res) => {
       ? body.date.toISOString().slice(0, 10)
       : String(body.date);
 
+  // subjectEmail may be passed from the frontend (not in Zod schema, read directly)
+  const subjectEmail =
+    typeof (req.body as Record<string, unknown>).subjectEmail === "string"
+      ? ((req.body as Record<string, unknown>).subjectEmail as string)
+      : null;
+
   const [created] = await db
     .insert(assessmentsTable)
     .values({
       id,
       ownerId: req.userId!,
+      subjectEmail: subjectEmail || null,
       subjectName: body.subjectName,
       subjectRole: body.subjectRole ?? "",
       evaluatorName: body.evaluatorName,
@@ -396,8 +413,15 @@ router.patch("/assessments/:id", async (req, res) => {
     return;
   }
 
+  // Coach developers are read-only; block all writes
+  if (req.isCoachDeveloper) {
+    res.status(403).json({ error: "read_only" });
+    return;
+  }
+
   const update: Record<string, unknown> = { updatedAt: new Date() };
   if (data.subjectName !== undefined) update.subjectName = data.subjectName;
+  if (data.subjectEmail !== undefined) update.subjectEmail = data.subjectEmail ?? null;
   if (data.subjectRole !== undefined) update.subjectRole = data.subjectRole;
   if (data.evaluatorName !== undefined) update.evaluatorName = data.evaluatorName;
   if (data.date !== undefined) {
@@ -430,6 +454,10 @@ router.patch("/assessments/:id", async (req, res) => {
 });
 
 router.delete("/assessments/:id", async (req, res) => {
+  if (req.isCoachDeveloper) {
+    res.status(403).json({ error: "read_only" });
+    return;
+  }
   const params = DeleteAssessmentParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });

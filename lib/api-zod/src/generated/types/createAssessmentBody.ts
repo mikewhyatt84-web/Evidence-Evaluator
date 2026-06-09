@@ -9,6 +9,8 @@
 export interface CreateAssessmentBody {
   /** @minLength 1 */
   subjectName: string;
+  /** Email of the coach developer who is the subject */
+  subjectEmail?: string;
   subjectRole: string;
   /** @minLength 1 */
   evaluatorName: string;

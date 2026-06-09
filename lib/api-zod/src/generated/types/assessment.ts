@@ -13,6 +13,8 @@ export interface Assessment {
   id: string;
   /** ID of the user this assessment is assigned to */
   ownerId?: string | null;
+  /** Email of the coach developer who is the subject of this assessment */
+  subjectEmail?: string | null;
   subjectName: string;
   subjectRole: string;
   evaluatorName: string;

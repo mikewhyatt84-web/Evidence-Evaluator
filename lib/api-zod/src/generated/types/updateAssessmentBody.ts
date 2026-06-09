@@ -10,6 +10,8 @@ import type { GradeLevel } from "./gradeLevel";
 
 export interface UpdateAssessmentBody {
   subjectName?: string;
+  /** Email of the coach developer who is the subject */
+  subjectEmail?: string | null;
   subjectRole?: string;
   evaluatorName?: string;
   date?: Date;

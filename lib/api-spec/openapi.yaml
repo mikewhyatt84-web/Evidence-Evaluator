@@ -462,6 +462,10 @@ components:
           type: string
           nullable: true
           description: ID of the user this assessment is assigned to
+        subjectEmail:
+          type: string
+          nullable: true
+          description: Email of the coach developer who is the subject of this assessment
         subjectName:
           type: string
         subjectRole:
@@ -519,6 +523,9 @@ components:
         subjectName:
           type: string
           minLength: 1
+        subjectEmail:
+          type: string
+          description: Email of the coach developer who is the subject
         subjectRole:
           type: string
         evaluatorName:
@@ -539,6 +546,10 @@ components:
       properties:
         subjectName:
           type: string
+        subjectEmail:
+          type: string
+          nullable: true
+          description: Email of the coach developer who is the subject
         subjectRole:
           type: string
         evaluatorName:

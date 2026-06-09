@@ -21,6 +21,7 @@ declare global {
       userName?: string | null;
       userRole?: string | null;
       isAdmin?: boolean;
+      isCoachDeveloper?: boolean;
     }
   }
 }
@@ -133,6 +134,7 @@ export async function requireAuth(
     req.userName = meta.name;
     req.userRole = meta.role;
     req.isAdmin = meta.isAdmin;
+    req.isCoachDeveloper = meta.role === "coach_developer";
     next();
   } catch (err) {
     if ((err as { code?: string }).code === "not_invited") {

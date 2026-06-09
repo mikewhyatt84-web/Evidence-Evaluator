@@ -4,6 +4,7 @@ import { relations } from "drizzle-orm";
 export const assessmentsTable = pgTable("assessments", {
   id: varchar("id", { length: 32 }).primaryKey(),
   ownerId: text("owner_id"),
+  subjectEmail: text("subject_email"),
   subjectName: text("subject_name").notNull(),
   subjectRole: text("subject_role").notNull().default(""),
   evaluatorName: text("evaluator_name").notNull(),

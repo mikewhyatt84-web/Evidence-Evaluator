@@ -240,6 +240,10 @@ export const ListAssessmentsResponse = zod.array(ListAssessmentsResponseItem);
 
 export const CreateAssessmentBody = zod.object({
   subjectName: zod.string().min(1),
+  subjectEmail: zod
+    .string()
+    .optional()
+    .describe("Email of the coach developer who is the subject"),
   subjectRole: zod.string(),
   evaluatorName: zod.string().min(1),
   frameworkId: zod.string(),
@@ -261,6 +265,12 @@ export const GetAssessmentResponse = zod.object({
     .string()
     .nullish()
     .describe("ID of the user this assessment is assigned to"),
+  subjectEmail: zod
+    .string()
+    .nullish()
+    .describe(
+      "Email of the coach developer who is the subject of this assessment",
+    ),
   subjectName: zod.string(),
   subjectRole: zod.string(),
   evaluatorName: zod.string(),
@@ -332,6 +342,10 @@ export const UpdateAssessmentParams = zod.object({
 
 export const UpdateAssessmentBody = zod.object({
   subjectName: zod.string().optional(),
+  subjectEmail: zod
+    .string()
+    .nullish()
+    .describe("Email of the coach developer who is the subject"),
   subjectRole: zod.string().optional(),
   evaluatorName: zod.string().optional(),
   date: zod.coerce.date().optional(),
@@ -363,6 +377,12 @@ export const UpdateAssessmentResponse = zod.object({
     .string()
     .nullish()
     .describe("ID of the user this assessment is assigned to"),
+  subjectEmail: zod
+    .string()
+    .nullish()
+    .describe(
+      "Email of the coach developer who is the subject of this assessment",
+    ),
   subjectName: zod.string(),
   subjectRole: zod.string(),
   evaluatorName: zod.string(),

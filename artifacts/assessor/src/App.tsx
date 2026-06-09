@@ -14,6 +14,7 @@ import {
   Show,
   useClerk,
   useAuth,
+  useUser,
 } from "@clerk/react";
 import { shadcn } from "@clerk/themes";
 import { setAuthTokenGetter } from "@workspace/api-client-react";
@@ -29,6 +30,7 @@ import AssessmentReport from "@/pages/assessment-report";
 import FrameworksPage from "@/pages/frameworks";
 import AdminUsersPage from "@/pages/admin-users";
 import DashboardReport from "@/pages/dashboard-report";
+import SubjectPortal from "@/pages/subject-portal";
 import NotInvited from "@/pages/not-invited";
 import { useMe, NotInvitedError } from "@/hooks/use-me";
 
@@ -123,37 +125,36 @@ function SignUpPage() {
   );
 }
 
-function HomeRoute() {
-  return (
-    <>
-      <Show when="signed-in">
-        <Redirect to="/dashboard" />
-      </Show>
-      <Show when="signed-out">
-        <Landing />
-      </Show>
-    </>
-  );
+function HomeRouteInner() {
+  const { data: me, isLoading } = useMe();
+  if (isLoading) return null;
+  if (me?.isCoachDeveloper) return <Redirect to="/my-evaluations" />;
+  return <Redirect to="/dashboard" />;
 }
 
-function InviteCheck({ children }: { children: React.ReactNode }) {
-  const { error, isLoading } = useMe();
+function HomeRoute() {
+  const { isSignedIn, isLoaded } = useUser();
+  if (!isLoaded) return null;
+  if (!isSignedIn) return <Landing />;
+  return <HomeRouteInner />;
+}
+
+function AuthGateInner({ children, allowCoachDeveloper }: { children: React.ReactNode; allowCoachDeveloper: boolean }) {
+  const { data: me, isLoading, error } = useMe();
   if (isLoading) return null;
   if (error instanceof NotInvitedError) return <NotInvited />;
+  // Coach developers always land on their portal or the report page — block all other routes
+  if (me?.isCoachDeveloper && !allowCoachDeveloper) {
+    return <Redirect to="/my-evaluations" />;
+  }
   return <>{children}</>;
 }
 
-function AuthGate({ children }: { children: React.ReactNode }) {
-  return (
-    <>
-      <Show when="signed-in">
-        <InviteCheck>{children}</InviteCheck>
-      </Show>
-      <Show when="signed-out">
-        <Redirect to="/sign-in" />
-      </Show>
-    </>
-  );
+function AuthGate({ children, allowCoachDeveloper = false }: { children: React.ReactNode; allowCoachDeveloper?: boolean }) {
+  const { isSignedIn, isLoaded } = useUser();
+  if (!isLoaded) return null;
+  if (!isSignedIn) return <Redirect to="/sign-in" />;
+  return <AuthGateInner allowCoachDeveloper={allowCoachDeveloper}>{children}</AuthGateInner>;
 }
 
 function ClerkTokenSynchronizer() {
@@ -218,6 +219,11 @@ function ClerkProviderWithRoutes() {
             <Route path="/" component={HomeRoute} />
             <Route path="/sign-in/*?" component={SignInPage} />
             <Route path="/sign-up/*?" component={SignUpPage} />
+            <Route path="/my-evaluations">
+              <AuthGate allowCoachDeveloper>
+                <SubjectPortal />
+              </AuthGate>
+            </Route>
             <Route path="/dashboard">
               <AuthGate>
                 <Dashboard />
@@ -244,7 +250,7 @@ function ClerkProviderWithRoutes() {
               </AuthGate>
             </Route>
             <Route path="/assessments/:id/report">
-              <AuthGate>
+              <AuthGate allowCoachDeveloper>
                 <AssessmentReport />
               </AuthGate>
             </Route>

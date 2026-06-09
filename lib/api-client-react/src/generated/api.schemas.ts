@@ -100,6 +100,8 @@ export interface Assessment {
   id: string;
   /** ID of the user this assessment is assigned to */
   ownerId?: string | null;
+  /** Email of the coach developer who is the subject of this assessment */
+  subjectEmail?: string | null;
   subjectName: string;
   subjectRole: string;
   evaluatorName: string;
@@ -127,6 +129,8 @@ export interface Assessment {
 export interface CreateAssessmentBody {
   /** @minLength 1 */
   subjectName: string;
+  /** Email of the coach developer who is the subject */
+  subjectEmail?: string;
   subjectRole: string;
   /** @minLength 1 */
   evaluatorName: string;
@@ -138,6 +142,8 @@ export interface CreateAssessmentBody {
 
 export interface UpdateAssessmentBody {
   subjectName?: string;
+  /** Email of the coach developer who is the subject */
+  subjectEmail?: string | null;
   subjectRole?: string;
   evaluatorName?: string;
   date?: string;

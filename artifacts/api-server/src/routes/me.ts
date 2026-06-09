@@ -9,6 +9,8 @@ router.get("/me", requireAuth, (req, res) => {
     email: req.userEmail ?? null,
     name: req.userName ?? null,
     isAdmin: !!req.isAdmin,
+    isCoachDeveloper: !!req.isCoachDeveloper,
+    role: req.userRole ?? null,
   });
 });
 
