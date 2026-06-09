@@ -175,25 +175,41 @@ router.post("/admin/users", async (req, res) => {
       return true;
     }
 
-    /** Look up a Clerk user by email and delete them. Returns true if deleted. */
+    /** Look up a Clerk user by email and delete them. Returns true if deleted.
+     *  Skips accounts that are still active in our DB to avoid deleting live users. */
     async function deleteOrphanedClerkUser(): Promise<boolean> {
+      // Clerk requires array-style query param: email_address[]=foo@example.com
       const searchRes = await fetch(
-        `https://api.clerk.com/v1/users?email_address=${encodeURIComponent(email)}&limit=5`,
+        `https://api.clerk.com/v1/users?email_address[]=${encodeURIComponent(email)}&limit=5`,
         { headers: { Authorization: `Bearer ${clerkSecretKey}` } },
       );
-      if (!searchRes.ok) return false;
-      const users = await searchRes.json() as Array<{ id: string }>;
-      if (!users.length) return false;
-      // Delete all matching Clerk accounts for this email
+      if (!searchRes.ok) {
+        req.log?.warn({ status: searchRes.status, email }, "Clerk user search failed");
+        return false;
+      }
+      const clerkUsers = await searchRes.json() as Array<{ id: string }>;
+      if (!clerkUsers.length) return false;
+
+      // Only delete Clerk accounts whose ID is NOT present in our users table
+      // (i.e. genuinely orphaned — deleted from our DB but left in Clerk).
+      const activeIds = new Set(
+        (await db.select({ id: usersTable.id }).from(usersTable)).map((u) => u.id),
+      );
+      const orphans = clerkUsers.filter((u) => !activeIds.has(u.id));
+      if (!orphans.length) {
+        req.log?.info({ email }, "Clerk account exists and is still active in DB — not deleting");
+        return false;
+      }
+
       await Promise.all(
-        users.map((u) =>
+        orphans.map((u) =>
           fetch(`https://api.clerk.com/v1/users/${u.id}`, {
             method: "DELETE",
             headers: { Authorization: `Bearer ${clerkSecretKey}` },
           }),
         ),
       );
-      req.log?.info({ email, count: users.length }, "Deleted orphaned Clerk account(s) before re-invite");
+      req.log?.info({ email, count: orphans.length }, "Deleted orphaned Clerk account(s) before re-invite");
       return true;
     }
 
