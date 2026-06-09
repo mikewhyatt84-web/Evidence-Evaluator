@@ -186,8 +186,13 @@ router.post("/admin/users", async (req, res) => {
       return true;
     }
 
-    /** Look up a Clerk user by email and delete them. Returns true if deleted.
-     *  Skips accounts that are still active in our DB to avoid deleting live users. */
+    /** Look up a Clerk user by email and delete them if they are not currently
+     *  mapped to an active DB record by email. Returns true if deleted.
+     *
+     *  We match by email (not by Clerk user id) because our DB ids are custom
+     *  newId() values that may differ from the Clerk user id (e.g. when a user
+     *  was invited but never completed JIT provisioning, or when Clerk ids
+     *  were never synced back into our table). */
     async function deleteOrphanedClerkUser(): Promise<boolean> {
       // Clerk requires array-style query param: email_address[]=foo@example.com
       const searchRes = await fetch(
@@ -201,26 +206,34 @@ router.post("/admin/users", async (req, res) => {
       const clerkUsers = await searchRes.json() as Array<{ id: string }>;
       if (!clerkUsers.length) return false;
 
-      // Only delete Clerk accounts whose ID is NOT present in our users table
-      // (i.e. genuinely orphaned — deleted from our DB but left in Clerk).
-      const activeIds = new Set(
-        (await db.select({ id: usersTable.id }).from(usersTable)).map((u) => u.id),
-      );
-      const orphans = clerkUsers.filter((u) => !activeIds.has(u.id));
-      if (!orphans.length) {
-        req.log?.info({ email }, "Clerk account exists and is still active in DB — not deleting");
+      // Check whether our DB still has an active record for this email.
+      // If it does, the Clerk account belongs to an active user — don't touch it.
+      // (The newly-inserted placeholder row created above uses a newId() that
+      // is unrelated to the Clerk account's id, so we query by email here.)
+      const activeByEmail = await db
+        .select({ id: usersTable.id })
+        .from(usersTable)
+        .where(eq(usersTable.email, email))
+        .limit(1);
+
+      // Exclude the placeholder row we just inserted (id === the new id created
+      // at the top of this route) so only truly orphaned Clerk accounts are
+      // treated as deletable.
+      const activeBesidesPlaceholder = activeByEmail.filter((r) => r.id !== id);
+      if (activeBesidesPlaceholder.length > 0) {
+        req.log?.info({ email }, "Clerk account belongs to an active DB user — not deleting");
         return false;
       }
 
       await Promise.all(
-        orphans.map((u) =>
+        clerkUsers.map((u) =>
           fetch(`https://api.clerk.com/v1/users/${u.id}`, {
             method: "DELETE",
             headers: { Authorization: `Bearer ${clerkSecretKey}` },
           }),
         ),
       );
-      req.log?.info({ email, count: orphans.length }, "Deleted orphaned Clerk account(s) before re-invite");
+      req.log?.info({ email, count: clerkUsers.length }, "Deleted orphaned Clerk account(s) before re-invite");
       return true;
     }
 
@@ -350,22 +363,44 @@ router.delete("/admin/users/:id", async (req, res) => {
 
   await db.delete(usersTable).where(eq(usersTable.id, id));
 
-  // Also remove the Clerk account so the email can be re-invited later.
-  // Fire-and-forget — a Clerk failure doesn't un-delete the DB record.
+  // Remove the Clerk account(s) for this user so the email can be re-invited.
+  // We search by email (not just by our DB id) because our internal id may not
+  // match the Clerk user id (e.g. for invite-only accounts that were never
+  // re-keyed via JIT provisioning).  Fire-and-forget — Clerk failure does not
+  // un-delete the DB record.
   const clerkSecretKey = process.env.CLERK_SECRET_KEY ?? "";
-  fetch(`https://api.clerk.com/v1/users/${id}`, {
-    method: "DELETE",
-    headers: { Authorization: `Bearer ${clerkSecretKey}` },
-  })
-    .then(async (r) => {
-      if (!r.ok) {
-        const body = await r.json().catch(() => null);
-        req.log?.warn({ status: r.status, clerkError: body, userId: id }, "Clerk user delete returned non-ok status");
-      }
-    })
-    .catch((err) => {
-      req.log?.warn({ err, userId: id }, "Clerk user delete request failed");
-    });
+  const emailToDelete = target.email;
+  (async () => {
+    // 1. Try delete-by-id first (fast path, works when IDs match).
+    const byIdRes = await fetch(`https://api.clerk.com/v1/users/${id}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${clerkSecretKey}` },
+    }).catch(() => null);
+    if (byIdRes?.ok) return;
+
+    // 2. Fall back to email search so we catch accounts whose Clerk id
+    //    differs from our DB id (invite-created records, legacy rows, etc.).
+    if (!emailToDelete) return;
+    const searchRes = await fetch(
+      `https://api.clerk.com/v1/users?email_address[]=${encodeURIComponent(emailToDelete)}&limit=5`,
+      { headers: { Authorization: `Bearer ${clerkSecretKey}` } },
+    ).catch(() => null);
+    if (!searchRes?.ok) return;
+    const clerkUsers = await searchRes.json().catch(() => []) as Array<{ id: string }>;
+    await Promise.all(
+      clerkUsers.map((u) =>
+        fetch(`https://api.clerk.com/v1/users/${u.id}`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${clerkSecretKey}` },
+        }).catch(() => null),
+      ),
+    );
+    if (clerkUsers.length) {
+      req.log?.info({ email: emailToDelete, count: clerkUsers.length }, "Deleted Clerk account(s) via email fallback");
+    }
+  })().catch((err) => {
+    req.log?.warn({ err, userId: id }, "Clerk user delete request failed");
+  });
 
   res.status(204).end();
 });
