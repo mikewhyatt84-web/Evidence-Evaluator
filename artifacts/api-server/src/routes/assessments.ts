@@ -248,6 +248,23 @@ router.get("/assessments", async (req, res) => {
 
   const summaries = rows.map((a) => {
     const cs = criteriaByAssessment.get(a.id) ?? [];
+    // Skill-aware counting: rubric frameworks group multiple criteria rows under
+    // one skill and only grade one row per skill. Count skill groups, not rows.
+    const skillMap = new Map<string, boolean>();
+    let noSkillTotal = 0;
+    let noSkillCompleted = 0;
+    for (const c of cs) {
+      if (c.skill) {
+        if (!skillMap.has(c.skill)) skillMap.set(c.skill, false);
+        if (c.grade && c.grade !== "not_assessed") skillMap.set(c.skill, true);
+      } else {
+        noSkillTotal++;
+        if (c.grade && c.grade !== "not_assessed") noSkillCompleted++;
+      }
+    }
+    const criteriaCount = skillMap.size > 0 ? skillMap.size + noSkillTotal : noSkillTotal;
+    const completedCount =
+      [...skillMap.values()].filter(Boolean).length + noSkillCompleted;
     return {
       id: a.id,
       subjectName: a.subjectName,
@@ -257,8 +274,8 @@ router.get("/assessments", async (req, res) => {
       status: a.status,
       date: a.date,
       overallGrade: a.overallGrade,
-      criteriaCount: cs.length,
-      completedCount: cs.filter((c) => c.grade && c.grade !== "not_assessed").length,
+      criteriaCount,
+      completedCount,
       province: a.province ?? null,
       course: a.course ?? null,
       ownerId: a.ownerId ?? null,

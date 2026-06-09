@@ -23,6 +23,7 @@ import {
   useAddCriterion,
   useDeleteCriterion,
   getGetAssessmentQueryKey,
+  getListAssessmentsQueryKey,
 } from "@workspace/api-client-react";
 import { GradeLevel, Criterion } from "@workspace/api-client-react";
 
@@ -158,7 +159,10 @@ function CriterionEditor({
 
   const updateCriterion = useUpdateCriterion({
     mutation: {
-      onSuccess: () => { setIsSaving(false); },
+      onSuccess: () => {
+        setIsSaving(false);
+        queryClient.invalidateQueries({ queryKey: getListAssessmentsQueryKey() });
+      },
       onError: () => {
         setIsSaving(false);
         toast({ title: "Failed to save", variant: "destructive" });
@@ -305,6 +309,7 @@ function RubricSkillCard({
   gradingLevels: string[];
 }) {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const byLevel = new Map<string, Criterion>(criteria.map((c) => [c.name, c]));
   const primaryCriterion =
     gradingLevels.map((l) => byLevel.get(l)).find(Boolean) ?? criteria[0];
@@ -322,7 +327,10 @@ function RubricSkillCard({
 
   const updateCriterion = useUpdateCriterion({
     mutation: {
-      onSuccess: () => setIsSaving(false),
+      onSuccess: () => {
+        setIsSaving(false);
+        queryClient.invalidateQueries({ queryKey: getListAssessmentsQueryKey() });
+      },
       onError: () => {
         setIsSaving(false);
         toast({ title: "Failed to save", variant: "destructive" });
