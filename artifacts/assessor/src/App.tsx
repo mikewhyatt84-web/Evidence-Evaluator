@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/reac
 import {
   ClerkProvider,
   SignIn,
+  SignUp,
   Show,
   useClerk,
   useAuth,
@@ -89,7 +90,7 @@ const clerkAppearance = {
     socialButtonsBlockButton: "border border-gray-200 hover:bg-gray-50",
     formButtonPrimary: "bg-[#CA1515] hover:bg-[#b01212] text-white",
     formFieldInput: "border-gray-200",
-    footerAction: "py-3 hidden",
+    footerAction: "py-3",
     dividerLine: "bg-gray-200",
     alert: "border-red-200 bg-red-50",
     otpCodeFieldInput: "border-gray-200",
@@ -121,6 +122,18 @@ function SignInPage() {
   );
 }
 
+function SignUpPage() {
+  return (
+    <div style={authPageStyle}>
+      <SignUp
+        routing="path"
+        path={`${basePath}/sign-up`}
+        signInUrl={`${basePath}/sign-in`}
+        fallbackRedirectUrl={`${basePath}/dashboard`}
+      />
+    </div>
+  );
+}
 
 function HomeRouteInner() {
   const { data: me, isLoading } = useMe();
@@ -215,7 +228,7 @@ function ClerkProviderWithRoutes() {
           <Switch>
             <Route path="/" component={HomeRoute} />
             <Route path="/sign-in/*?" component={SignInPage} />
-            <Route path="/sign-up/*?"><Redirect to="/sign-in" /></Route>
+            <Route path="/sign-up/*?" component={SignUpPage} />
             <Route path="/my-evaluations">
               <AuthGate allowCoachDeveloper>
                 <SubjectPortal />
