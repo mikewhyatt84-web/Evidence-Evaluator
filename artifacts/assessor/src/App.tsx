@@ -71,7 +71,6 @@ const clerkAppearance = {
     borderRadius: "0.5rem",
   },
   elements: {
-    rootBox: "w-full",
     cardBox: "bg-white rounded-2xl w-[440px] max-w-full overflow-hidden shadow-xl border border-black/10",
     card: "!shadow-none !border-0 !bg-transparent !rounded-none",
     footer: "!shadow-none !border-0 !bg-transparent !rounded-none",
